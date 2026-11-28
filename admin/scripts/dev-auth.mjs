@@ -51,7 +51,7 @@ if (mode === "off") {
   const payload = encode(
     JSON.stringify({
       sub: "00000000-0000-0000-0000-000000000001",
-      email: "dev@chasqui.local",
+      email: "dev@hala.local",
       role: "super_admin",
       type: "admin_access",
       exp: Math.floor(Date.now() / 1000) + 10 * 365 * 24 * 60 * 60,

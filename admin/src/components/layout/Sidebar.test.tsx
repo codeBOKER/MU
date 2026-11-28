@@ -15,7 +15,7 @@ describe("Sidebar", () => {
 
   afterEach(cleanup)
 
-  it("uses the Chasqui lockup when expanded and the existing favicon when collapsed", () => {
+  it("uses the HALA lockup when expanded and the existing favicon when collapsed", () => {
     const onExpand = vi.fn()
     const onCollapse = vi.fn()
     const props = {
@@ -34,7 +34,7 @@ describe("Sidebar", () => {
 
     const sidebar = screen.getByRole("complementary", { name: "Main navigation" })
     const favicon = sidebar.querySelector('img[src="/favicon.svg"]')
-    const wordmark = sidebar.querySelector('img[src="/chasqui-logo.svg"]')
+    const wordmark = sidebar.querySelector('img[src="/hala-logo.svg"]')
     expect(favicon).not.toBeNull()
     expect(wordmark?.getAttribute("alt")).toBe("")
     expect(
@@ -55,8 +55,8 @@ describe("Sidebar", () => {
       </MemoryRouter>
     )
     expect(
-      sidebar.querySelector('img[src="/chasqui-logo.svg"]')?.getAttribute("alt")
-    ).toBe("Chasqui")
+      sidebar.querySelector('img[src="/hala-logo.svg"]')?.getAttribute("alt")
+    ).toBe("HALA")
     expect(
       screen
         .getByRole("link", { name: "Dashboard" })

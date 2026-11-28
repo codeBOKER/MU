@@ -49,7 +49,7 @@
 
 :root {
   --radius: 0.625rem;
-  /* Chasqui brand palette (DESIGN.md + parent docs/assets/brand): warm
+  /* HALA brand palette (DESIGN.md + parent docs/assets/brand): warm
      neutrals derived from the mark — amber #EA9B27 is THE accent,
      terracotta #C94B22 is destructive/attention, charcoal #1C1917 is ink. */
   --brand: #ea9b27;

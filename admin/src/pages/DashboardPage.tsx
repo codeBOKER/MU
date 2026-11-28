@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { BookOpen, MessageSquare, Siren, Sparkles, UserPlus, Wrench } from "lucide-react"
+import { BookOpen, MessageSquare, Radio, Siren, Sparkles, UserPlus, Wrench } from "lucide-react"
 import { useContacts } from "@/hooks/useContacts"
 
 const sections = [
@@ -10,6 +10,7 @@ const sections = [
   { titleKey: "nav.tools", descriptionKey: "dashboard.toolsCard", href: "/tools", icon: Wrench },
   { titleKey: "nav.conversations", descriptionKey: "dashboard.conversationsCard", href: "/conversations", icon: MessageSquare },
   { titleKey: "nav.leads", descriptionKey: "dashboard.leadsCard", href: "/leads", icon: UserPlus },
+  { titleKey: "nav.channels", descriptionKey: "dashboard.channelsCard", href: "/channels", icon: Radio },
 ]
 
 export function DashboardPage() {

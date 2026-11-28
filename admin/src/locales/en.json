@@ -27,6 +27,7 @@
     "tools": "Tools",
     "conversations": "Conversations",
     "leads": "Leads",
+    "channels": "Channels",
     "settings": "Settings",
     "navigation": "Main navigation",
     "toggleNavigation": "Toggle navigation"
@@ -60,13 +61,14 @@
     "invalidCredentials": "Invalid credentials"
   },
   "dashboard": {
-    "title": "Chasqui",
+    "title": "HALA",
     "subtitle": "Configure your AI chat agent.",
     "promptCard": "Edit the agent's system prompt, persona and rules.",
     "faqCard": "Manage the knowledge base the agent answers from.",
     "toolsCard": "Enable and configure the agent's tools.",
     "conversationsCard": "Inspect contacts and their conversation threads.",
     "leadsCard": "Leads the agent captured, with their contact details.",
+    "channelsCard": "Configure WhatsApp Cloud, WAHA and Telegram channels.",
     "humanCount": "Waiting for a human",
     "humanCountCard": "Conversations handed off and waiting for an operator."
   },
@@ -294,5 +296,109 @@
     "extra": "Extra",
     "date": "Date",
     "viewConversation": "View conversation"
+  },
+  "channels": {
+    "title": "Channels",
+    "subtitle": "Choose a messaging channel to configure and connect it.",
+    "chooseChannel": "Choose a channel",
+    "chooseAnother": "Choose another channel",
+    "options": {
+      "whatsappCloud": {
+        "title": "WhatsApp Cloud API",
+        "description": "Connect through Meta's official WhatsApp Business API."
+      },
+      "whatsappWaha": {
+        "title": "WhatsApp via WAHA",
+        "description": "Connect a WhatsApp account by scanning its QR code."
+      },
+      "telegram": {
+        "title": "Telegram Bot",
+        "description": "Connect a Telegram bot with a bot token; no phone number needed."
+      }
+    },
+    "environment": {
+      "copy": "Copy environment variables",
+      "copied": "Environment variables copied",
+      "copyError": "Could not copy environment variables",
+      "destination": "Draft only: copy these lines into the {{destination}} and restart that gateway. They are not applied or saved here."
+    },
+    "whatsapp": {
+      "configTitle": "WhatsApp Cloud API configuration",
+      "configDescription": "Enter the Meta credentials used by the WhatsApp Cloud gateway.",
+      "destination": "whatsapp gateway environment",
+      "phoneNumberId": "Phone Number ID",
+      "phoneNumberIdHelp": "Meta's ID for the business phone number connected to the Cloud API.",
+      "accessToken": "Access token",
+      "accessTokenHelp": "Permanent or system-user token with WhatsApp messaging permissions.",
+      "verifyToken": "Webhook verify token",
+      "verifyTokenHelp": "The same secret must be entered in Meta's webhook settings.",
+      "appId": "Meta App ID",
+      "appSecret": "Meta App secret",
+      "businessAccountId": "WhatsApp Business Account ID (optional)",
+      "callbackUrl": "Webhook callback URL (optional)",
+      "callbackPlaceholder": "https://example.com/webhook"
+    },
+    "waha": {
+      "configTitle": "WAHA gateway configuration",
+      "configDescription": "Set the WAHA server connection details, then connect a WhatsApp session below.",
+      "destination": "whatsapp-waha gateway environment",
+      "baseUrl": "WAHA server URL",
+      "apiKey": "WAHA API key",
+      "session": "Session name",
+      "webhookSecret": "Webhook signing secret (optional)"
+    },
+    "telegram": {
+      "configTitle": "Telegram bot configuration",
+      "configDescription": "Create a bot with BotFather and enter its API token. Telegram uses a bot token, not a phone number.",
+      "destination": "telegram gateway environment",
+      "botToken": "Bot token",
+      "botTokenHelp": "Create or manage this token with @BotFather.",
+      "gatewayNote": "The Telegram gateway service is not included in this checkout yet. You can prepare the bot token here, but the channel cannot connect until that service is added and deployed."
+    }
+  },
+  "whatsapp": {
+    "title": "WhatsApp (WAHA)",
+    "subtitle": "Link your WhatsApp account by scanning a QR code directly from the admin panel.",
+    "sessionTitle": "WhatsApp connection",
+    "sessionDescription": "Manage the WAHA session without opening the external WAHA dashboard.",
+    "status": {
+      "working": "Connected",
+      "scanQr": "Scan QR code",
+      "starting": "Starting…",
+      "stopped": "Disconnected",
+      "failed": "Failed",
+      "unconfigured": "Not configured",
+      "unreachable": "Unreachable"
+    },
+    "actions": {
+      "refresh": "Refresh",
+      "connect": "Connect WhatsApp",
+      "restart": "Restart session",
+      "refreshQr": "Refresh QR",
+      "syncChats": "Sync recent chats",
+      "logout": "Log out"
+    },
+    "unconfiguredTitle": "WhatsApp WAHA gateway is not configured",
+    "unconfiguredDescription": "Set CHANNEL_WHATSAPP_WAHA_SEND_URL (or CHANNEL_WHATSAPP_WAHA_URL) on the core service to connect.",
+    "unreachableTitle": "Could not reach WhatsApp WAHA",
+    "unreachableDescription": "Make sure both the whatsapp-waha gateway and WAHA containers are running.",
+    "actionError": "Could not update the WhatsApp session. Try again.",
+    "startingHint": "Starting the WhatsApp session. The QR code will appear automatically in a moment…",
+    "qrTitle": "Scan this QR code with WhatsApp",
+    "qrAlt": "WhatsApp login QR code",
+    "qrUnavailable": "QR code is not ready yet — try refreshing.",
+    "qrStep1": "Open WhatsApp on your phone.",
+    "qrStep2": "Go to Settings (or Menu) → Linked Devices → Link a Device.",
+    "qrStep3": "Point your phone camera at this QR code.",
+    "qrAutoHint": "The QR code refreshes automatically and your recent chats will sync as soon as you log in.",
+    "connectedTitle": "WhatsApp is connected",
+    "connectedAccount": "Signed in as {{account}}",
+    "syncedSummary": "Fetched {{chats}} chats ({{messages}} new messages)",
+    "recentChatsTitle": "Recent WhatsApp chats",
+    "recentChatsDescription": "At least the last 10 direct chats fetched after login.",
+    "viewAllConversations": "Open in Conversations",
+    "syncingChats": "Fetching recent WhatsApp chats…",
+    "syncError": "Could not fetch recent chats from WhatsApp WAHA.",
+    "noRecentChats": "No recent direct chats found on this WhatsApp account."
   }
 }

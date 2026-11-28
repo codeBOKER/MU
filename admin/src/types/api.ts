@@ -210,3 +210,57 @@ export interface PaginationParams {
   offset?: number
   search?: string
 }
+
+// --- WhatsApp WAHA (/admin/waha) ---
+export type WahaSessionStatus =
+  | "STOPPED"
+  | "STARTING"
+  | "SCAN_QR_CODE"
+  | "WORKING"
+  | "FAILED"
+  | "UNCONFIGURED"
+  | "UNREACHABLE"
+  | string
+
+export interface WahaStatusResponse {
+  configured: boolean
+  reachable: boolean
+  session: string | null
+  status: WahaSessionStatus
+  exists: boolean
+  me: {
+    id?: string
+    pushName?: string
+    [key: string]: unknown
+  } | null
+  error: string | null
+}
+
+export interface WahaQrResponse {
+  session: string
+  qr_data_uri: string
+  mimetype: string
+}
+
+export interface WahaSyncedMessagePreview {
+  direction: "in" | "out" | string
+  type: string
+  text: string | null
+  created_at: string
+}
+
+export interface WahaSyncedChatItem {
+  contact_id: string
+  external_id: string
+  wa_id: string | null
+  display_name: string | null
+  message_count: number
+  new_messages: number
+  last_message: WahaSyncedMessagePreview | null
+}
+
+export interface WahaChatSyncResponse {
+  fetched_chats: number
+  synced_messages: number
+  chats: WahaSyncedChatItem[]
+}

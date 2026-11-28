@@ -5,6 +5,7 @@ import {
   LayoutDashboard,
   Library,
   MessageSquare,
+  Radio,
   Settings,
   Sparkles,
   UserPlus,
@@ -21,6 +22,7 @@ const navigation = [
   { key: "nav.tools", href: "/tools", icon: Wrench },
   { key: "nav.conversations", href: "/conversations", icon: MessageSquare },
   { key: "nav.leads", href: "/leads", icon: UserPlus },
+  { key: "nav.channels", href: "/channels", icon: Radio },
 ]
 
 interface SidebarProps {
@@ -101,8 +103,8 @@ export function Sidebar({
         >
           <div className="relative h-10 w-full min-w-0">
             <img
-              src="/chasqui-logo.svg"
-              alt={isExpanded ? "Chasqui" : ""}
+              src="/hala-logo.svg"
+              alt={isExpanded ? "HALA" : ""}
               aria-hidden={!isExpanded}
               className={cn(
                 "absolute left-1/2 top-1/2 h-9 max-w-full -translate-x-1/2 -translate-y-1/2 object-contain transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none",

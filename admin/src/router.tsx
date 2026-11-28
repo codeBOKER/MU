@@ -1,4 +1,4 @@
-import { createBrowserRouter } from "react-router-dom"
+import { createBrowserRouter, Navigate } from "react-router-dom"
 import { AdminLayout } from "@/components/layout/AdminLayout"
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute"
 import {
@@ -12,6 +12,7 @@ import {
   PromptPage,
   SettingsPage,
   ToolsPage,
+  ChannelsPage,
 } from "@/pages"
 
 export const router = createBrowserRouter([
@@ -35,6 +36,8 @@ export const router = createBrowserRouter([
       { path: "conversations", element: <ConversationsPage /> },
       { path: "conversations/:contactId", element: <ConversationDetailPage /> },
       { path: "leads", element: <LeadsPage /> },
+      { path: "channels", element: <ChannelsPage /> },
+      { path: "whatsapp", element: <Navigate to="/channels" replace /> },
       { path: "settings", element: <SettingsPage /> },
     ],
   },

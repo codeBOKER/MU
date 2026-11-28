@@ -1,8 +1,8 @@
-# Chasqui Admin
+# HALA Admin
 
-React + Vite admin panel for [Chasqui](https://github.com/chasqui-stack/chasqui), the open-source stack for building custom AI chat agents (WhatsApp first; more channels on the roadmap).
+React + Vite admin panel for [HALA](../), the open-source stack for building custom AI chat agents (WhatsApp first; more channels on the roadmap).
 
-The operator panel: edit agent prompts, manage the FAQ knowledge base (RAG), enable/configure tools, and inspect conversations. A SPA that talks directly to the [core](https://github.com/chasqui-stack/core) REST API. Admins only — end users never access it.
+The operator panel: edit agent prompts, manage the FAQ knowledge base (RAG), enable/configure tools, and inspect conversations. A SPA that talks directly to the [core](../core/README.md) REST API. Admins only — end users never access it.
 
 ## Stack
 
@@ -61,7 +61,7 @@ UI follows [`DESIGN.md`](./DESIGN.md) (Sentry-inspired design sheet). Point your
 
 ## Architecture
 
-See the parent's [`docs/ARCHITECTURE.md`](https://github.com/chasqui-stack/chasqui/blob/main/docs/ARCHITECTURE.md).
+See the [repository README](../README.md) for the service map.
 
 ## License
 

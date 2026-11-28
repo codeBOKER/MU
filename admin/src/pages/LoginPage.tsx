@@ -47,8 +47,8 @@ export function LoginPage() {
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <img
-            src="/chasqui-icon.svg"
-            alt="Chasqui"
+            src="/hala-icon.svg"
+            alt="HALA"
             className="mx-auto mb-4 h-16 w-16 rounded-2xl"
           />
           <CardTitle className="text-2xl">{t("login.title")}</CardTitle>

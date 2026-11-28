@@ -1,4 +1,4 @@
-# DESIGN.md — Chasqui Admin design sheet
+# DESIGN.md — HALA Admin design sheet
 
 > **Read this before writing any UI.** Every color goes through the CSS
 > tokens in `src/index.css`; never hardcode a hex in a component.
@@ -6,7 +6,7 @@
 
 ## Identity
 
-The mark is a **chasqui** — the Inca relay messenger — running with a
+The HALA mark depicts an Inca relay messenger running with a
 letter, hair streaming into a chat bubble. Flat, geometric, warm. The UI
 follows the same posture: **~90% warm neutrals, amber as the single
 accent**, charcoal as ink. Calm chrome, vivid signal.
@@ -62,7 +62,7 @@ Scale: Tailwind defaults; headings `font-semibold`, body `text-sm`/`text-base`.
 
 - shadcn/ui primitives, themed exclusively through the tokens — a restyle
   is a token swap, never a component edit (proven: the Sentry-violet →
-  Chasqui-amber migration was one `index.css` diff).
+  HALA-amber migration was one `index.css` diff).
 - Radius: `--radius: 0.625rem` (cards `rounded-lg`, pills `rounded-full`).
 - Depth: borders over shadows on dark; subtle shadows allowed on light
   (`shadow-xl` for floating panels like the emoji picker).
@@ -76,8 +76,8 @@ Scale: Tailwind defaults; headings `font-semibold`, body `text-sm`/`text-base`.
 | File | Use |
 |---|---|
 | `public/favicon.svg` | The icon (charcoal square + runner) |
-| `public/chasqui-icon.svg` | Login card mark (64px, `rounded-2xl`) |
-| `public/chasqui-logo.svg` | Sidebar lockup (36px tall, blends with the sidebar) |
+| `public/hala-icon.svg` | Login card mark (64px, `rounded-2xl`) |
+| `public/hala-logo.svg` | Sidebar lockup (36px tall, blends with the sidebar) |
 
 ## Don't
 

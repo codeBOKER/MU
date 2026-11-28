@@ -54,7 +54,7 @@ const SEEDS: SampleSeed[] = [
         direction: "out",
         minutesAgo: 46,
         text: "Sure — I can help with that. What would you like to know?",
-        meta: { sent_by_email: "dev@chasqui.local" },
+        meta: { sent_by_email: "dev@hala.local" },
       },
       { direction: "in", minutesAgo: 18, text: "It shows a charge I don't recognize. Can you check?" },
       {

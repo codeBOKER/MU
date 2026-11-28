@@ -1,10 +1,10 @@
-# AGENTS.md — Chasqui Admin
+# AGENTS.md — HALA Admin
 
-The **operator panel** for Chasqui: edit prompts, manage the FAQ knowledge base, toggle/configure tools, and inspect conversations. Part of the [`chasqui-stack`](https://github.com/chasqui-stack/chasqui) stack — read the parent's [`docs/ARCHITECTURE.md`](https://github.com/chasqui-stack/chasqui/blob/main/docs/ARCHITECTURE.md) first.
+The **operator panel** for HALA: edit prompts, manage the FAQ knowledge base, toggle/configure tools, and inspect conversations. Read the [repository README](../README.md) for the service map and this directory's [README](README.md) for admin-panel operation.
 
 ## ⚠️ Design
 
-**Read [`DESIGN.md`](./DESIGN.md) (repo root) BEFORE writing any UI.** It is the design sheet (Chasqui brand tokens: warm neutrals + single amber accent `#EA9B27`, terracotta `#C94B22` = destructive, charcoal `#1C1917` chrome; Rubik / Monaco). Match its colors, typography, and component style — colors ONLY via the CSS tokens in `src/index.css`.
+**Read [`DESIGN.md`](./DESIGN.md) (repo root) BEFORE writing any UI.** It is the design sheet (HALA brand tokens: warm neutrals + single amber accent `#EA9B27`, terracotta `#C94B22` = destructive, charcoal `#1C1917` chrome; Rubik / Monaco). Match its colors, typography, and component style — colors ONLY via the CSS tokens in `src/index.css`.
 
 ## Stack
 

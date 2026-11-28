@@ -27,6 +27,7 @@
     "tools": "Herramientas",
     "conversations": "Conversaciones",
     "leads": "Leads",
+    "channels": "Canales",
     "settings": "Configuración",
     "navigation": "Navegación principal",
     "toggleNavigation": "Alternar navegación"
@@ -60,13 +61,14 @@
     "invalidCredentials": "Credenciales inválidas"
   },
   "dashboard": {
-    "title": "Chasqui",
+    "title": "HALA",
     "subtitle": "Configura tu agente de IA.",
     "promptCard": "Edita el system prompt, la persona y las reglas del agente.",
     "faqCard": "Gestiona la base de conocimiento desde la que responde el agente.",
     "toolsCard": "Activa y configura las herramientas del agente.",
     "conversationsCard": "Inspecciona los contactos y sus hilos de conversación.",
     "leadsCard": "Leads capturados por el agente, con sus datos de contacto.",
+    "channelsCard": "Configura los canales WhatsApp Cloud, WAHA y Telegram.",
     "humanCount": "Esperando a un humano",
     "humanCountCard": "Conversaciones derivadas que esperan a un operador."
   },
@@ -294,5 +296,109 @@
     "extra": "Extra",
     "date": "Fecha",
     "viewConversation": "Ver conversación"
+  },
+  "channels": {
+    "title": "Canales",
+    "subtitle": "Elige un canal de mensajería para configurarlo y conectarlo.",
+    "chooseChannel": "Elige un canal",
+    "chooseAnother": "Elegir otro canal",
+    "options": {
+      "whatsappCloud": {
+        "title": "WhatsApp Cloud API",
+        "description": "Conecta mediante la API oficial de WhatsApp Business de Meta."
+      },
+      "whatsappWaha": {
+        "title": "WhatsApp con WAHA",
+        "description": "Conecta una cuenta de WhatsApp escaneando su código QR."
+      },
+      "telegram": {
+        "title": "Bot de Telegram",
+        "description": "Conecta un bot de Telegram con un token; no necesitas un número telefónico."
+      }
+    },
+    "environment": {
+      "copy": "Copiar variables de entorno",
+      "copied": "Variables de entorno copiadas",
+      "copyError": "No se pudieron copiar las variables de entorno",
+      "destination": "Borrador: copia estas líneas en el entorno de {{destination}} y reinicia esa pasarela. No se aplican ni se guardan aquí."
+    },
+    "whatsapp": {
+      "configTitle": "Configuración de WhatsApp Cloud API",
+      "configDescription": "Ingresa las credenciales de Meta que utiliza la pasarela de WhatsApp Cloud.",
+      "destination": "la pasarela whatsapp",
+      "phoneNumberId": "ID del número telefónico",
+      "phoneNumberIdHelp": "ID de Meta para el número de empresa conectado a Cloud API.",
+      "accessToken": "Token de acceso",
+      "accessTokenHelp": "Token permanente o de usuario del sistema con permisos de mensajería de WhatsApp.",
+      "verifyToken": "Token de verificación del webhook",
+      "verifyTokenHelp": "Debes ingresar el mismo secreto en la configuración del webhook de Meta.",
+      "appId": "ID de la aplicación de Meta",
+      "appSecret": "Secreto de la aplicación de Meta",
+      "businessAccountId": "ID de WhatsApp Business Account (opcional)",
+      "callbackUrl": "URL de callback del webhook (opcional)",
+      "callbackPlaceholder": "https://ejemplo.com/webhook"
+    },
+    "waha": {
+      "configTitle": "Configuración de la pasarela WAHA",
+      "configDescription": "Configura la conexión al servidor WAHA y luego conecta una sesión de WhatsApp abajo.",
+      "destination": "la pasarela whatsapp-waha",
+      "baseUrl": "URL del servidor WAHA",
+      "apiKey": "Clave API de WAHA",
+      "session": "Nombre de la sesión",
+      "webhookSecret": "Secreto de firma del webhook (opcional)"
+    },
+    "telegram": {
+      "configTitle": "Configuración del bot de Telegram",
+      "configDescription": "Crea un bot con BotFather e ingresa su token de API. Telegram usa un token de bot, no un número telefónico.",
+      "destination": "la pasarela telegram",
+      "botToken": "Token del bot",
+      "botTokenHelp": "Crea o administra este token con @BotFather.",
+      "gatewayNote": "Esta copia del proyecto aún no incluye el servicio de Telegram. Puedes preparar el token del bot aquí, pero el canal no se conectará hasta que se agregue y despliegue ese servicio."
+    }
+  },
+  "whatsapp": {
+    "title": "WhatsApp (WAHA)",
+    "subtitle": "Vincula tu cuenta de WhatsApp escaneando el código QR directamente desde el panel de administración.",
+    "sessionTitle": "Conexión de WhatsApp",
+    "sessionDescription": "Administra la sesión de WAHA sin abrir el panel externo de WAHA.",
+    "status": {
+      "working": "Conectado",
+      "scanQr": "Escanea el QR",
+      "starting": "Iniciando…",
+      "stopped": "Desconectado",
+      "failed": "Error",
+      "unconfigured": "Sin configurar",
+      "unreachable": "Inaccesible"
+    },
+    "actions": {
+      "refresh": "Actualizar",
+      "connect": "Conectar WhatsApp",
+      "restart": "Reiniciar sesión",
+      "refreshQr": "Actualizar QR",
+      "syncChats": "Sincronizar chats recientes",
+      "logout": "Cerrar sesión"
+    },
+    "unconfiguredTitle": "La pasarela WhatsApp WAHA no está configurada",
+    "unconfiguredDescription": "Configura CHANNEL_WHATSAPP_WAHA_SEND_URL (o CHANNEL_WHATSAPP_WAHA_URL) en el servicio core para conectar.",
+    "unreachableTitle": "No se pudo contactar a WhatsApp WAHA",
+    "unreachableDescription": "Asegúrate de que los contenedores whatsapp-waha y WAHA estén en ejecución.",
+    "actionError": "No se pudo actualizar la sesión de WhatsApp. Inténtalo de nuevo.",
+    "startingHint": "Iniciando la sesión de WhatsApp. El código QR aparecerá automáticamente en un momento…",
+    "qrTitle": "Escanea este código QR con WhatsApp",
+    "qrAlt": "Código QR de inicio de sesión de WhatsApp",
+    "qrUnavailable": "El código QR aún no está listo — intenta actualizar.",
+    "qrStep1": "Abre WhatsApp en tu teléfono.",
+    "qrStep2": "Ve a Configuración (o Menú) → Dispositivos vinculados → Vincular un dispositivo.",
+    "qrStep3": "Apunta la cámara de tu teléfono a este código QR.",
+    "qrAutoHint": "El código QR se actualiza automáticamente y tus chats recientes se sincronizarán al iniciar sesión.",
+    "connectedTitle": "WhatsApp está conectado",
+    "connectedAccount": "Sesión iniciada como {{account}}",
+    "syncedSummary": "Se obtuvieron {{chats}} chats ({{messages}} mensajes nuevos)",
+    "recentChatsTitle": "Chats recientes de WhatsApp",
+    "recentChatsDescription": "Al menos los últimos 10 chats directos obtenidos tras iniciar sesión.",
+    "viewAllConversations": "Abrir en Conversaciones",
+    "syncingChats": "Obteniendo chats recientes de WhatsApp…",
+    "syncError": "No se pudieron obtener los chats recientes desde WhatsApp WAHA.",
+    "noRecentChats": "No se encontraron chats directos recientes en esta cuenta de WhatsApp."
   }
 }

@@ -17,7 +17,7 @@ describe("SettingsPage", () => {
     vi.mocked(useAdminAuth).mockReturnValue({
       data: {
         id: "admin-1",
-        email: "admin@chasqui.example",
+        email: "admin@hala.example",
         full_name: "Ada Lovelace",
         role: "owner",
         is_active: true,
@@ -42,7 +42,7 @@ describe("SettingsPage", () => {
     render(<SettingsPage />)
 
     expect(screen.getByText("Ada Lovelace")).toBeTruthy()
-    expect(screen.getByText("admin@chasqui.example")).toBeTruthy()
+    expect(screen.getByText("admin@hala.example")).toBeTruthy()
     expect(screen.getByText("Role: owner")).toBeTruthy()
 
     fireEvent.click(screen.getByRole("button", { name: "Log out" }))

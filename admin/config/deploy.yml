@@ -1,4 +1,4 @@
-# Kamal 2 deploy config — Chasqui admin panel (static SPA build).
+# Kamal 2 deploy config — HALA admin panel (static SPA build).
 # Placeholders to replace per project: registry username, server IP, host.
 service: my-agent-admin
 
