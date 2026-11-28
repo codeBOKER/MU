@@ -1,5 +1,6 @@
 """Thin WAHA HTTP client — the only place that knows WAHA's REST shapes."""
 
+import base64
 import logging
 from urllib.parse import quote, urljoin
 
@@ -157,24 +158,207 @@ class WahaClient:
                 self._error_message(existing), status_code=existing.status_code
             )
 
-        webhook: dict = {
-            "url": webhook_url,
-            "events": ["message", "session.status"],
-            "retries": {"policy": "constant", "delaySeconds": 2, "attempts": 15},
-        }
-        if hmac_key:
-            webhook["hmac"] = {"key": hmac_key}
-        body = {
-            "name": self.session,
-            "start": True,
-            "config": {"webhooks": [webhook]},
-        }
+        body = self._build_create_session_body(webhook_url, hmac_key)
         created = await self._post("/api/sessions", body)
         logger.info(
             "WAHA session '%s' created (status=%s)",
             self.session,
             created.get("status"),
         )
+
+    def _build_create_session_body(self, webhook_url: str, hmac_key: str) -> dict:
+        body: dict = {"name": self.session, "start": True}
+        if webhook_url:
+            webhook: dict = {
+                "url": webhook_url,
+                "events": ["message", "session.status"],
+                "retries": {"policy": "constant", "delaySeconds": 2, "attempts": 15},
+            }
+            if hmac_key:
+                webhook["hmac"] = {"key": hmac_key}
+            body["config"] = {"webhooks": [webhook]}
+        return body
+
+    def _normalize_session(self, data: dict | None, *, exists: bool = True) -> dict:
+        if not isinstance(data, dict):
+            return {
+                "session": self.session,
+                "status": "STOPPED",
+                "exists": False,
+                "me": None,
+            }
+        me = data.get("me")
+        return {
+            "session": data.get("name") or self.session,
+            "status": str(data.get("status") or "UNKNOWN").upper(),
+            "exists": exists,
+            "me": me if isinstance(me, dict) else None,
+        }
+
+    async def get_session_status(self) -> dict:
+        """Return normalized WAHA session status (STOPPED when session is absent)."""
+        try:
+            response = await self.client.get(f"/api/sessions/{self.session}")
+        except httpx.HTTPError as exc:
+            raise WahaError(f"WAHA is unreachable: {exc}", status_code=502) from exc
+        if response.status_code == 404:
+            return self._normalize_session(None, exists=False)
+        if response.status_code >= 400:
+            raise WahaError(
+                self._error_message(response), status_code=response.status_code
+            )
+        try:
+            data = response.json()
+        except Exception:
+            data = {}
+        return self._normalize_session(data if isinstance(data, dict) else {}, exists=True)
+
+    async def start_session(self, webhook_url: str = "", hmac_key: str = "") -> dict:
+        """Ensure the session exists and is started for QR login."""
+        try:
+            existing = await self.client.get(f"/api/sessions/{self.session}")
+        except httpx.HTTPError as exc:
+            raise WahaError(f"WAHA is unreachable: {exc}", status_code=502) from exc
+
+        if existing.status_code == 404:
+            created = await self._post(
+                "/api/sessions", self._build_create_session_body(webhook_url, hmac_key)
+            )
+            return self._normalize_session(created, exists=True)
+        if existing.status_code >= 400:
+            raise WahaError(
+                self._error_message(existing), status_code=existing.status_code
+            )
+
+        data = existing.json() if existing.content else {}
+        current = self._normalize_session(data if isinstance(data, dict) else {}, exists=True)
+        if current["status"] in ("WORKING", "STARTING", "SCAN_QR_CODE"):
+            return current
+
+        started = await self._post(f"/api/sessions/{self.session}/start", {})
+        if started:
+            return self._normalize_session(started, exists=True)
+        return await self.get_session_status()
+
+    async def restart_session(self, webhook_url: str = "", hmac_key: str = "") -> dict:
+        """Restart an existing WAHA session (or create+start if missing)."""
+        try:
+            response = await self.client.post(
+                f"/api/sessions/{self.session}/restart", json={}
+            )
+        except httpx.HTTPError as exc:
+            raise WahaError(f"WAHA is unreachable: {exc}", status_code=502) from exc
+        if response.status_code == 404:
+            return await self.start_session(webhook_url, hmac_key)
+        if response.status_code >= 400:
+            raise WahaError(
+                self._error_message(response), status_code=response.status_code
+            )
+        try:
+            data = response.json()
+        except Exception:
+            data = {}
+        return self._normalize_session(data, exists=True) if data else await self.get_session_status()
+
+    async def logout_session(self) -> dict:
+        """Log out the current WAHA WhatsApp session."""
+        try:
+            response = await self.client.post(
+                f"/api/sessions/{self.session}/logout", json={}
+            )
+        except httpx.HTTPError as exc:
+            raise WahaError(f"WAHA is unreachable: {exc}", status_code=502) from exc
+        if response.status_code == 404:
+            return self._normalize_session(None, exists=False)
+        if response.status_code >= 400:
+            raise WahaError(
+                self._error_message(response), status_code=response.status_code
+            )
+        return await self.get_session_status()
+
+    async def get_qr_code(self) -> dict:
+        """Fetch the WAHA QR code image as a data: URI for browser rendering."""
+        try:
+            response = await self.client.get(
+                f"/api/{self.session}/auth/qr",
+                params={"format": "image"},
+            )
+        except httpx.HTTPError as exc:
+            raise WahaError(f"WAHA is unreachable: {exc}", status_code=502) from exc
+
+        if response.status_code >= 400:
+            raise WahaError(
+                self._error_message(response), status_code=response.status_code
+            )
+
+        content_type = (
+            response.headers.get("content-type", "")
+            .split(";", 1)[0]
+            .strip()
+            .lower()
+        )
+        if content_type.startswith("image/") or response.content.startswith(b"\x89PNG"):
+            mime = content_type if content_type.startswith("image/") else "image/png"
+            b64 = base64.b64encode(response.content).decode("ascii")
+            return {
+                "session": self.session,
+                "mimetype": mime,
+                "qr_data_uri": f"data:{mime};base64,{b64}",
+            }
+
+        try:
+            body = response.json()
+        except Exception as exc:
+            raise WahaError("Unexpected QR response from WAHA", status_code=502) from exc
+
+        if isinstance(body, dict) and isinstance(body.get("data"), str) and body["data"]:
+            mime = str(body.get("mimetype") or "image/png")
+            data_str = body["data"]
+            qr_data_uri = (
+                data_str
+                if data_str.startswith("data:")
+                else f"data:{mime};base64,{data_str}"
+            )
+            return {
+                "session": self.session,
+                "mimetype": mime,
+                "qr_data_uri": qr_data_uri,
+            }
+
+        raise WahaError("QR code is not available yet", status_code=409)
+
+    async def get_chats_overview(self, limit: int = 30, offset: int = 0) -> list[dict]:
+        """Fetch recent chats overview (falls back to /chats if /chats/overview is 404)."""
+        params = {"limit": limit, "offset": offset}
+        for path in (
+            f"/api/{self.session}/chats/overview",
+            f"/api/{self.session}/chats",
+        ):
+            try:
+                response = await self.client.get(path, params=params)
+            except httpx.HTTPError as exc:
+                raise WahaError(f"WAHA is unreachable: {exc}", status_code=502) from exc
+            if response.status_code == 404:
+                continue
+            if response.status_code >= 400:
+                raise WahaError(
+                    self._error_message(response), status_code=response.status_code
+                )
+            try:
+                data = response.json()
+            except Exception as exc:
+                raise WahaError("Invalid JSON from WAHA chats API", status_code=502) from exc
+            return data if isinstance(data, list) else []
+        return []
+
+    async def get_chat_messages(self, chat_id: str, limit: int = 20) -> list[dict]:
+        """Fetch recent messages for one chat (best-effort, no media download)."""
+        encoded_chat = quote(chat_id, safe="")
+        data = await self._get(
+            f"/api/{self.session}/chats/{encoded_chat}/messages",
+            params={"limit": limit, "downloadMedia": "false"},
+        )
+        return data if isinstance(data, list) else []
 
     async def send_text(self, chat_id: str, text: str) -> dict:
         return await self._post(

@@ -46,7 +46,7 @@ wheels = [
 ]
 
 [[package]]
-name = "chasqui-whatsapp"
+name = "hala-whatsapp"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [

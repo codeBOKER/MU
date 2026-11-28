@@ -62,20 +62,20 @@ def test_is_configured_requires_bucket_and_keys(monkeypatch):
     monkeypatch.setattr(settings, "storage_bucket", None)
     assert not storage.is_configured()
 
-    monkeypatch.setattr(settings, "storage_bucket", "chasqui-media")
+    monkeypatch.setattr(settings, "storage_bucket", "hala-media")
     monkeypatch.setattr(settings, "storage_access_key", "ak")
     monkeypatch.setattr(settings, "storage_secret_key", "sk")
     assert storage.is_configured()
 
 
 async def test_put_media_sends_bucket_key_and_content_type(monkeypatch, fake_client):
-    monkeypatch.setattr(settings, "storage_bucket", "chasqui-media")
+    monkeypatch.setattr(settings, "storage_bucket", "hala-media")
 
     await storage.put_media("media/c/m.jpg", b"bytes", "image/jpeg")
 
     assert fake_client.puts == [
         {
-            "Bucket": "chasqui-media",
+            "Bucket": "hala-media",
             "Key": "media/c/m.jpg",
             "Body": b"bytes",
             "ContentType": "image/jpeg",
@@ -84,7 +84,7 @@ async def test_put_media_sends_bucket_key_and_content_type(monkeypatch, fake_cli
 
 
 def test_presigned_get_uses_default_expiry(monkeypatch, fake_client):
-    monkeypatch.setattr(settings, "storage_bucket", "chasqui-media")
+    monkeypatch.setattr(settings, "storage_bucket", "hala-media")
 
     url = storage.presigned_get("media/c/m.jpg")
 

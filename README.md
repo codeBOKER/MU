@@ -1,7 +1,6 @@
-# my-agent
+# HALA
 
-An AI chat agent built on the [Chasqui stack](https://github.com/chasqui-stack/chasqui)
-(generated with `chasqui new`, stack v0.5.1).
+An AI chat agent built on the HALA stack.
 
 | Path | Service | Run |
 |------|---------|-----|
@@ -15,5 +14,4 @@ LLM provider/model, storage, and notifications are swappable there at any
 time. `docker compose up` brings up Postgres + core + admin for
 collaborators (`--profile gateway` adds all channel gateways).
 
-Docs: [architecture](https://github.com/chasqui-stack/chasqui/blob/main/docs/ARCHITECTURE.md)
-· [deploy (Kamal)](https://github.com/chasqui-stack/chasqui/blob/main/docs/DEPLOY.md)
+Docs: [core](core/README.md) · [admin](admin/README.md) · [WhatsApp](whatsapp/README.md)

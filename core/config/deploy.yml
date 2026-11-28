@@ -1,4 +1,4 @@
-# Kamal 2 deploy config — Chasqui core.
+# Kamal 2 deploy config — HALA core.
 # Placeholders to replace per project: registry username, server IP, host.
 service: my-agent-core
 

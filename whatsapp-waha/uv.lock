@@ -171,7 +171,7 @@ wheels = [
 ]
 
 [[package]]
-name = "chasqui-whatsapp-waha"
+name = "hala-whatsapp-waha"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [

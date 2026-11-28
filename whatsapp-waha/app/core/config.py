@@ -19,14 +19,14 @@ class Settings(BaseSettings):
     waha_media_timeout: float = 60.0
     max_media_bytes: int = 25 * 1024 * 1024
 
-    # Chasqui core
+    # HALA core
     core_url: str = "http://localhost:8090"
     internal_api_key: str = ""
 
     # Durable idempotency for WAHA webhook retries. SQLite is deliberate:
     # gunicorn runs multiple workers, so an in-process cache would miss
     # duplicates that land on a different worker.
-    waha_dedup_db_path: str = "/tmp/chasqui-waha-dedup.sqlite3"
+    waha_dedup_db_path: str = "/tmp/hala-waha-dedup.sqlite3"
     dedup_ttl_seconds: int = 24 * 60 * 60
 
     # User-facing gateway fallbacks. English by default (English-only

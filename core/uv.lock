@@ -250,7 +250,7 @@ wheels = [
 ]
 
 [[package]]
-name = "chasqui-core"
+name = "hala-core"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [

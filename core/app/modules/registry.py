@@ -78,7 +78,7 @@ def get_models() -> list[type]:
     Importing the module package is what actually lands the tables in
     `SQLModel.metadata` (so call `discover()` before using the metadata —
     conftest and alembic/env.py do); this hook makes the contract explicit
-    and feeds future tooling (`chasqui generate module`).
+    and feeds future tooling (`hala generate module`).
     """
     models: list[type] = []
     for module in _MODULES:

@@ -11,6 +11,7 @@ from app.controllers.admin import (
     contacts_router,
     media_router,
     tools_router,
+    waha_router,
 )
 from app.core.config import settings
 from app.core.dependencies import get_current_admin
@@ -60,7 +61,8 @@ async def lifespan(app: FastAPI):
         from app.services import channel_send, coalesce_worker
 
         if not any(
-            channel_send.send_url_for(ch) for ch in ("whatsapp", "telegram", "web")
+            channel_send.send_url_for(ch)
+            for ch in ("whatsapp", "whatsapp-waha", "telegram", "web")
         ):
             logger.warning(
                 "INBOUND_DEBOUNCE_SECONDS=%s but no CHANNEL_<CH>_SEND_URL is set — "
@@ -82,7 +84,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title=settings.app_name,
-    description="Chasqui core — WhatsApp AI agent backend",
+    description="HALA core — WhatsApp AI agent backend",
     version="0.1.0",
     debug=settings.debug,
     lifespan=lifespan,
@@ -112,6 +114,7 @@ admin_router.include_router(
     contacts_router, prefix="/contacts", tags=["admin-contacts"]
 )
 admin_router.include_router(media_router, prefix="/media", tags=["admin-media"])
+admin_router.include_router(waha_router, prefix="/waha", tags=["admin-waha"])
 app.include_router(admin_router)
 
 # Module admin routes — every module's register_admin_routes() mounts under

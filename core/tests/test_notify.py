@@ -62,7 +62,7 @@ async def test_email_starttls_587(monkeypatch, contact):
     monkeypatch.setattr(settings, "smtp_port", 587)
     monkeypatch.setattr(settings, "smtp_user", "user")
     monkeypatch.setattr(settings, "smtp_password", "pass")
-    monkeypatch.setattr(settings, "smtp_from", "chasqui@x.com")
+    monkeypatch.setattr(settings, "smtp_from", "hala@x.com")
     monkeypatch.setattr(settings, "notify_email_to", "a@x.com, b@y.com")
     monkeypatch.setattr(notify_service.smtplib, "SMTP", FakeSMTP)
 
@@ -85,7 +85,7 @@ async def test_email_starttls_587(monkeypatch, contact):
 async def test_email_implicit_ssl_465_skips_starttls(monkeypatch, contact):
     monkeypatch.setattr(settings, "smtp_host", "smtp.example.com")
     monkeypatch.setattr(settings, "smtp_port", 465)
-    monkeypatch.setattr(settings, "smtp_from", "chasqui@x.com")
+    monkeypatch.setattr(settings, "smtp_from", "hala@x.com")
     monkeypatch.setattr(settings, "notify_email_to", "ops@x.com")
     monkeypatch.setattr(notify_service.smtplib, "SMTP_SSL", FakeSMTP)
 
@@ -99,7 +99,7 @@ async def test_email_implicit_ssl_465_skips_starttls(monkeypatch, contact):
 async def test_notify_failures_are_independent_and_swallowed(monkeypatch, contact):
     monkeypatch.setattr(settings, "notify_webhook_url", "https://hooks.example/x")
     monkeypatch.setattr(settings, "smtp_host", "smtp.example.com")
-    monkeypatch.setattr(settings, "smtp_from", "chasqui@x.com")
+    monkeypatch.setattr(settings, "smtp_from", "hala@x.com")
     monkeypatch.setattr(settings, "notify_email_to", "ops@x.com")
 
     emails: list[dict] = []

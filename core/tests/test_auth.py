@@ -38,10 +38,10 @@ def test_decode_invalid_token_raises():
 
 def test_admin_access_token_claims():
     admin_id = uuid.uuid4()
-    token = create_admin_access_token(admin_id, "admin@chasqui.local", "super_admin")
+    token = create_admin_access_token(admin_id, "admin@hala.local", "super_admin")
     payload = decode_token(token)
     assert payload["sub"] == str(admin_id)
-    assert payload["email"] == "admin@chasqui.local"
+    assert payload["email"] == "admin@hala.local"
     assert payload["role"] == "super_admin"
     assert payload["type"] == "admin_access"
 

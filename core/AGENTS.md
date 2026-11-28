@@ -1,6 +1,6 @@
-# AGENTS.md — Chasqui Core
+# AGENTS.md — HALA Core
 
-The **heart** of Chasqui: all business logic, the agent orchestrator, memory, RAG, the tool registry, and admin auth. Part of the [`chasqui-stack`](https://github.com/chasqui-stack/chasqui) stack — read the parent's [`docs/ARCHITECTURE.md`](https://github.com/chasqui-stack/chasqui/blob/main/docs/ARCHITECTURE.md) first.
+The **heart** of HALA: all business logic, the agent orchestrator, memory, RAG, the tool registry, and admin auth. Read the [repository README](../README.md) for the service map and this directory's [README](README.md) for core operation.
 
 ## Stack & structure
 

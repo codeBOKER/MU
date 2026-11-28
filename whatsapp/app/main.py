@@ -36,14 +36,14 @@ core_client: CoreClient | None = None
 async def lifespan(app: FastAPI):
     global core_client
     core_client = CoreClient(base_url=settings.core_url, api_key=settings.internal_api_key)
-    logger.info("Chasqui WhatsApp gateway started — core=%s", settings.core_url)
+    logger.info("HALA WhatsApp gateway started — core=%s", settings.core_url)
     yield
     if core_client:
         await core_client.close()
 
 
 app = FastAPI(
-    title="Chasqui WhatsApp Gateway",
+    title="HALA WhatsApp Gateway",
     description="Stateless WhatsApp channel adapter",
     version="0.1.0",
     lifespan=lifespan,
@@ -175,4 +175,4 @@ async def send_message(
 
 @app.get("/health")
 async def health_check():
-    return {"status": "ok", "service": "chasqui-whatsapp"}
+    return {"status": "ok", "service": "hala-whatsapp"}

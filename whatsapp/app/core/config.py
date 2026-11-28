@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     wa_callback_url: str | None = None
     wa_waba_id: str | None = None
 
-    # Chasqui core
+    # HALA core
     core_url: str = "http://localhost:8090"
     internal_api_key: str = ""
 

@@ -11,7 +11,7 @@ Concurrency model:
 - One claim+turn per conversation runs in a SINGLE transaction that locks the
   conversation row with `FOR UPDATE SKIP LOCKED`. Holding the lock across the
   turn keeps it simple and correct under N replicas (others skip the locked
-  row); at Chasqui's scale a per-conversation row lock for a few seconds is
+  row); at HALA's scale a per-conversation row lock for a few seconds is
   fine. The per-identity advisory lock (Etapa 1) is also taken, serializing
   against a late straggler hitting /ingest mid-turn.
 - Dispatch happens AFTER commit, best-effort (the notify_service posture): a

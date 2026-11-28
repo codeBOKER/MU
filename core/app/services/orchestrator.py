@@ -1,7 +1,7 @@
 """Agent orchestrator — the real LangGraph turn (ARCHITECTURE §6, §8).
 
 LangChain v1 `create_agent` gives us the router → ToolNode → respond loop;
-Chasqui supplies the pieces around it:
+HALA supplies the pieces around it:
 
 - system prompt: DB-editable (agent_config) + module fragments (ADR-012:
   each module may contribute a block per turn — memory publishes retrieved

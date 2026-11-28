@@ -99,7 +99,7 @@ async def test_turn_uses_db_system_prompt_history_and_memories(session, monkeypa
 
     # Editable prompt from DB
     config = await agent_config_service.get_config(session)
-    config.system_prompt = "Eres Chasqui-Bot, el asistente de PRUEBA S.A."
+    config.system_prompt = "Eres HALA-Bot, el asistente de PRUEBA S.A."
     session.add(config)
 
     # Prior history + a stored memory (with vector retrieval stubbed out)
@@ -140,7 +140,7 @@ async def test_turn_uses_db_system_prompt_history_and_memories(session, monkeypa
     prompt_messages = model.received[0]
     system = prompt_messages[0]
     assert isinstance(system, SystemMessage)
-    assert "Chasqui-Bot" in system.content  # DB prompt respected
+    assert "HALA-Bot" in system.content  # DB prompt respected
     assert "Se llama Willy" in system.content  # memory injected
     texts = [getattr(m, "content", "") for m in prompt_messages]
     assert "Hola" in texts  # history present, oldest-first

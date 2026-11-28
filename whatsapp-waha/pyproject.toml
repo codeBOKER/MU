@@ -1,7 +1,7 @@
 [project]
-name = "chasqui-whatsapp-waha"
+name = "hala-whatsapp-waha"
 version = "0.1.0"
-description = "Chasqui WAHA (GOWS) WhatsApp gateway — self-hosted personal WhatsApp adapter"
+description = "HALA WAHA (GOWS) WhatsApp gateway — self-hosted personal WhatsApp adapter"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [

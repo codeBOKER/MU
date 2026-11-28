@@ -1,6 +1,6 @@
-# Chasqui Core
+# HALA Core
 
-FastAPI + LangGraph backend — the heart of [Chasqui](https://github.com/chasqui-stack/chasqui), the open-source stack for building custom AI chat agents (WhatsApp first; more channels on the roadmap).
+FastAPI + LangGraph backend — the heart of [HALA](../), the open-source stack for building custom AI chat agents (WhatsApp first; more channels on the roadmap).
 
 Handles the canonical `/ingest` entry point, the agent orchestrator (LangGraph), conversation memory, FAQ-RAG (pgvector), the pluggable **tool registry**, and admin authentication.
 
@@ -112,7 +112,7 @@ Full walkthrough: parent repo `docs/design/module-example-commercial-locations.m
 
 ## Admin panel API
 
-JWT-protected endpoints backing the [admin panel](https://github.com/chasqui-stack/admin)
+JWT-protected endpoints backing the [admin panel](../admin/README.md)
 (everything an operator changes takes effect on the agent's **next turn** — no redeploy):
 
 - `GET/PUT /admin/config` — the `agent_config` singleton: system prompt,
@@ -184,8 +184,7 @@ Spaces, B2 and the local dev bucket (the parent's `docker-compose` ships
 RustFS with the bucket pre-created — dev/test only; production points at a
 managed bucket). Unset = media is processed in-turn but not persisted —
 degraded, not broken; upload failures never break the turn. The LLM context
-stays text-only either way. See `app/core/storage.py` and
-[`adr-003`](https://github.com/chasqui-stack/chasqui/blob/main/docs/design/adr-003-media-storage.md).
+stays text-only either way. See `app/core/storage.py` and ADR-003.
 
 ## Testing
 
@@ -193,7 +192,7 @@ stays text-only either way. See `app/core/storage.py` and
 make test                # = uv run pytest
 ```
 
-DB-backed tests run against a dedicated **`<postgres_db>_test`** database (e.g. `chasqui_test`), **auto-created on first run** from the same connection settings as the app — your dev database is never touched. No extra setup: the only requirement is that your Postgres user can `CREATE DATABASE`.
+DB-backed tests run against a dedicated **`<postgres_db>_test`** database (e.g. `hala_test`), **auto-created on first run** from the same connection settings as the app — your dev database is never touched. No extra setup: the only requirement is that your Postgres user can `CREATE DATABASE`.
 
 Isolation follows the SQLAlchemy-recommended transactional-rollback pattern: each test runs inside an outer transaction (app `commit()`s become savepoints) that is rolled back at the end, so **nothing is ever written** to the test database and tests can't contaminate each other. See `tests/conftest.py`.
 
@@ -212,7 +211,7 @@ It seeds its own **`<postgres_db>_eval`** database from `scripts/eval_data/` (5 
 
 ## Architecture
 
-This service speaks only the **canonical message contract** — it never knows about WhatsApp. See the parent's [`docs/ARCHITECTURE.md`](https://github.com/chasqui-stack/chasqui/blob/main/docs/ARCHITECTURE.md) (§5 contract, §6 domain model, §8 tool registry, §10 BSUID).
+This service speaks only the **canonical message contract** — it never knows about WhatsApp. See the [repository README](../README.md) for the service map.
 
 ## License
 

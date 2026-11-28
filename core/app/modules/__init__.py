@@ -1,5 +1,5 @@
 """
-Tool modules — the Chasqui extension point (see ARCHITECTURE §8).
+Tool modules — the HALA extension point (see ARCHITECTURE §8).
 
 Each tool module lives under `app/modules/<name>/` and implements the
 `ToolModule` protocol from `app.modules.registry`. The orchestrator (later

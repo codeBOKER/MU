@@ -58,7 +58,7 @@ def _send_email_sync(event: dict) -> None:
     who = contact["display_name"] or contact["wa_id"] or contact["external_id"]
 
     message = EmailMessage()
-    message["Subject"] = f"[Chasqui] Human attention needed: {who}"
+    message["Subject"] = f"[HALA] Human attention needed: {who}"
     message["From"] = settings.smtp_from
     message["To"] = ", ".join(
         addr.strip() for addr in settings.notify_email_to.split(",") if addr.strip()

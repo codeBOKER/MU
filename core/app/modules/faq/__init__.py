@@ -144,7 +144,7 @@ class FaqModule:
         Opt-in (`inject_question_index`, ADR-012): it costs tokens on every
         turn. Framing is load-bearing — the list must read as "call the tool
         for these", never "you already know these" (that wording is the bug
-        chasqui#30 opens with). Questions only, never answers.
+        hala#30 opens with). Questions only, never answers.
         """
         global _index_cap_warned
         config = _tool_config(context.config)

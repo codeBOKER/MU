@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 from typing import Annotated
 
 import sentry_sdk
-from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 
 from app.core.config import settings
 
@@ -15,6 +15,7 @@ if settings.sentry_dsn:
     sentry_sdk.init(dsn=settings.sentry_dsn, traces_sample_rate=0.1)
 
 from app.handlers.inbound import CHANNEL, process_event  # noqa: E402
+from app.services.chats import fetch_recent_chats  # noqa: E402
 from app.services.core_client import CoreClient  # noqa: E402
 from app.services.dedup import DedupStore  # noqa: E402
 from app.services.sender import (  # noqa: E402
@@ -22,7 +23,7 @@ from app.services.sender import (  # noqa: E402
     SendRequest,
     send_canonical,
 )
-from app.services.waha_client import WahaClient  # noqa: E402
+from app.services.waha_client import WahaClient, WahaError  # noqa: E402
 
 logging.basicConfig(
     level=logging.INFO,
@@ -79,7 +80,7 @@ async def lifespan(app: FastAPI):
         task.add_done_callback(_background_tasks.discard)
 
     logger.info(
-        "Chasqui WAHA gateway started — core=%s waha=%s session=%s",
+        "HALA WAHA gateway started — core=%s waha=%s session=%s",
         settings.core_url,
         settings.waha_base_url,
         settings.waha_session,
@@ -94,7 +95,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="Chasqui WAHA Gateway",
+    title="HALA WAHA Gateway",
     description="Stateless WAHA (GOWS) WhatsApp channel adapter",
     version="0.1.0",
     lifespan=lifespan,
@@ -186,17 +187,29 @@ async def webhook(
     return {"status": status}
 
 
-@app.post("/send")
-async def send_message(
-    payload: SendRequest,
+async def verify_internal_key(
     x_internal_api_key: Annotated[str | None, Header()] = None,
-):
-    """Canonical outbound contract (ADR-004) — the mirror of the core's /ingest."""
+) -> None:
+    """Shared secret between core and gateway. Open when INTERNAL_API_KEY is unset."""
     if settings.internal_api_key and x_internal_api_key != settings.internal_api_key:
         raise HTTPException(
             status_code=401,
             detail={"code": "UNAUTHORIZED", "message": "Invalid internal API key"},
         )
+
+
+def _raise_waha_http(exc: WahaError) -> None:
+    status_code = exc.status_code if exc.status_code and 400 <= exc.status_code < 600 else 502
+    code = "QR_NOT_AVAILABLE" if status_code in (404, 409, 422) else "WAHA_ERROR"
+    raise HTTPException(
+        status_code=status_code,
+        detail={"code": code, "message": exc.message},
+    ) from exc
+
+
+@app.post("/send", dependencies=[Depends(verify_internal_key)])
+async def send_message(payload: SendRequest):
+    """Canonical outbound contract (ADR-004) — the mirror of the core's /ingest."""
     try:
         return await send_canonical(get_waha(), payload)
     except SendError as exc:
@@ -206,6 +219,70 @@ async def send_message(
         ) from exc
 
 
+@app.get("/waha/status", dependencies=[Depends(verify_internal_key)])
+async def waha_status():
+    """Return current WAHA session status (STOPPED/SCAN_QR_CODE/WORKING/...)."""
+    try:
+        return await get_waha().get_session_status()
+    except WahaError as exc:
+        _raise_waha_http(exc)
+
+
+@app.post("/waha/session/start", dependencies=[Depends(verify_internal_key)])
+async def waha_session_start():
+    """Create or start the configured WAHA session for QR pairing."""
+    try:
+        return await get_waha().start_session(
+            settings.waha_webhook_url or "", settings.waha_webhook_hmac_key
+        )
+    except WahaError as exc:
+        _raise_waha_http(exc)
+
+
+@app.post("/waha/session/restart", dependencies=[Depends(verify_internal_key)])
+async def waha_session_restart():
+    """Restart the configured WAHA session."""
+    try:
+        return await get_waha().restart_session(
+            settings.waha_webhook_url or "", settings.waha_webhook_hmac_key
+        )
+    except WahaError as exc:
+        _raise_waha_http(exc)
+
+
+@app.post("/waha/session/logout", dependencies=[Depends(verify_internal_key)])
+async def waha_session_logout():
+    """Log out of the active WAHA WhatsApp session."""
+    try:
+        return await get_waha().logout_session()
+    except WahaError as exc:
+        _raise_waha_http(exc)
+
+
+@app.get("/waha/qr", dependencies=[Depends(verify_internal_key)])
+async def waha_qr():
+    """Fetch the current WAHA QR code as a base64 data URI."""
+    try:
+        return await get_waha().get_qr_code()
+    except WahaError as exc:
+        _raise_waha_http(exc)
+
+
+@app.get("/waha/chats", dependencies=[Depends(verify_internal_key)])
+async def waha_chats(
+    limit: int = Query(default=20, ge=1, le=50),
+    messages_limit: int = Query(default=20, ge=1, le=50),
+):
+    """Fetch at least `limit` recent direct chats and their recent messages."""
+    try:
+        chats = await fetch_recent_chats(
+            get_waha(), limit=limit, messages_limit=messages_limit
+        )
+    except WahaError as exc:
+        _raise_waha_http(exc)
+    return {"chats": chats, "total": len(chats)}
+
+
 @app.get("/health")
 async def health_check():
-    return {"status": "ok", "service": "chasqui-whatsapp-waha", "channel": CHANNEL}
+    return {"status": "ok", "service": "hala-whatsapp-waha", "channel": CHANNEL}

@@ -1,6 +1,6 @@
-# AGENTS.md — Chasqui WAHA Gateway
+# AGENTS.md — HALA WAHA Gateway
 
-The **self-hosted WhatsApp channel adapter** for Chasqui (WAHA + GOWS), an alternative to the Meta Cloud API gateway in `../whatsapp`. Read the parent's [`docs/ARCHITECTURE.md`](https://github.com/chasqui-stack/chasqui/blob/main/docs/ARCHITECTURE.md) first.
+The **self-hosted WhatsApp channel adapter** for HALA (WAHA + GOWS), an alternative to the Meta Cloud API gateway in `../whatsapp`. Read the [repository README](../README.md) for the service map and this directory's [README](README.md) for gateway operation.
 
 ## Job
 

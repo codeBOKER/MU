@@ -1,12 +1,12 @@
-# Chasqui WAHA WhatsApp Gateway
+# HALA WAHA WhatsApp Gateway
 
-Self-hosted WhatsApp channel adapter for [Chasqui](https://github.com/chasqui-stack/chasqui), powered by [WAHA](https://waha.devlike.pro/) with its **GOWS** engine (WhatsApp Web over WebSocket — no Chromium).
+Self-hosted WhatsApp channel adapter for [HALA](../), powered by [WAHA](https://waha.devlike.pro/) with its **GOWS** engine (WhatsApp Web over WebSocket — no Chromium).
 
-This is an alternative to the official WhatsApp Cloud API gateway in `../whatsapp` (PyWa). It is useful when you want to link a personal/business WhatsApp number through WAHA instead of Meta's Business API. It is a thin bridge: WAHA webhooks → canonical Chasqui contract → core `/ingest`; core replies/operator messages → WAHA send APIs. No database or business logic.
+This is an alternative to the official WhatsApp Cloud API gateway in `../whatsapp` (PyWa). It is useful when you want to link a personal/business WhatsApp number through WAHA instead of Meta's Business API. It is a thin bridge: WAHA webhooks → canonical HALA contract → core `/ingest`; core replies/operator messages → WAHA send APIs. No database or business logic.
 
 ## What it supports
 
-Inbound, normalized to Chasqui's canonical contract and forwarded to the core:
+Inbound, normalized to HALA's canonical contract and forwarded to the core:
 
 - text
 - image / video (caption becomes `message.text`)

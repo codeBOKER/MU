@@ -205,7 +205,7 @@ async def test_faq_search_respects_admin_tool_config(session, fake_embeddings):
 
 
 # ---------------------------------------------------------------------------
-# Question-index prompt fragment (chasqui#30 / ADR-012)
+# Question-index prompt fragment (hala#30 / ADR-012)
 # ---------------------------------------------------------------------------
 
 INDEX_ON = {"faq_search": {"inject_question_index": True}}

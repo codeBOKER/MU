@@ -1,4 +1,4 @@
-"""HTTP client for the Chasqui core. Posts canonical messages to /ingest."""
+"""HTTP client for the HALA core. Posts canonical messages to /ingest."""
 
 import logging
 

@@ -1,7 +1,7 @@
 [project]
-name = "chasqui-whatsapp"
+name = "hala-whatsapp"
 version = "0.1.0"
-description = "Chasqui WhatsApp gateway — stateless PyWa channel adapter"
+description = "HALA WhatsApp gateway — stateless PyWa channel adapter"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [

@@ -1,7 +1,7 @@
 [project]
-name = "chasqui-core"
+name = "hala-core"
 version = "0.1.0"
-description = "Chasqui core — FastAPI + LangGraph backend for WhatsApp AI agents"
+description = "HALA core — FastAPI + LangGraph backend for WhatsApp AI agents"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [

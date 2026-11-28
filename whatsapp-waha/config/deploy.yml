@@ -1,4 +1,4 @@
-# Kamal 2 deploy config — Chasqui WAHA WhatsApp gateway.
+# Kamal 2 deploy config — HALA WAHA WhatsApp gateway.
 # Placeholders to replace per project: registry username, server IP, hosts.
 # WAHA itself is deployed separately; this service only needs its URL/key.
 service: my-agent-whatsapp-waha

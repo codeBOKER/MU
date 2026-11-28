@@ -3,7 +3,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     # App
-    app_name: str = "Chasqui Core"
+    app_name: str = "HALA Core"
     debug: bool = False
     host: str = "0.0.0.0"
     port: int = 8090
@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     postgres_port: int = 5432
     postgres_user: str = "postgres"
     postgres_password: str = ""
-    postgres_db: str = "chasqui"
+    postgres_db: str = "hala"
 
     # Security — shared secret for gateway -> core calls (e.g. /ingest)
     internal_api_key: str | None = None
@@ -106,6 +106,7 @@ class Settings(BaseSettings):
     # panel fail with a clear error for that channel.
     channel_whatsapp_send_url: str | None = None
     channel_whatsapp_waha_send_url: str | None = None
+    channel_whatsapp_waha_url: str | None = None
     channel_telegram_send_url: str | None = None
     channel_web_send_url: str | None = None
 

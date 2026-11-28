@@ -1,6 +1,6 @@
 """Agent configuration — the DB-editable knobs behind the orchestrator.
 
-Singleton table (Chasqui = one project per deployment, §4): the system prompt
+Singleton table (HALA = one project per deployment, §4): the system prompt
 the operator edits from the admin (Sprint 5), which tools are enabled, and
 per-module settings. Migration 003 seeds the default row.
 """
