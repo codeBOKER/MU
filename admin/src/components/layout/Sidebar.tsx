@@ -44,11 +44,12 @@ export function Sidebar({
   onCollapse,
   onNavigate,
 }: SidebarProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const location = useLocation()
   // Waiting-for-human badge on the conversations entry (polls, ADR-004).
   const { data: humanCount } = useContacts({ mode: "human", limit: 1 }, { poll: true })
   const isExpanded = mobile ? open : expanded
+  const isRtl = i18n.dir() === "rtl"
 
   const linkClass = (active: boolean) =>
     cn(
@@ -86,11 +87,15 @@ export function Sidebar({
           }
         }}
         className={cn(
-          "z-50 flex h-dvh shrink-0 flex-col overflow-hidden border-r border-sidebar-border bg-sidebar transition-[width,transform] duration-200 ease-out motion-reduce:transition-none",
+          "z-50 flex h-dvh shrink-0 flex-col overflow-hidden border-e border-sidebar-border bg-sidebar transition-[width,transform] duration-200 ease-out motion-reduce:transition-none",
           mobile
             ? cn(
-                "fixed inset-y-0 left-0 w-64 md:hidden",
-                open ? "translate-x-0" : "-translate-x-full"
+                "fixed inset-y-0 start-0 w-64 md:hidden",
+                open
+                  ? "translate-x-0"
+                  : isRtl
+                    ? "translate-x-full"
+                    : "-translate-x-full"
               )
             : cn("relative hidden md:flex", expanded ? "w-64" : "w-16")
         )}
@@ -159,7 +164,7 @@ export function Sidebar({
                       aria-label={t("conversations.filterHuman")}
                       className={cn(
                         "rounded-full bg-destructive px-2 py-0.5 text-xs font-semibold text-destructive-foreground",
-                        isExpanded ? "ml-auto" : "absolute right-1 top-1 size-2 p-0"
+                        isExpanded ? "ms-auto" : "absolute end-1 top-1 size-2 p-0"
                       )}
                     >
                       {isExpanded ? humanCount?.total : null}

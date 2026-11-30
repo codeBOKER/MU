@@ -438,14 +438,14 @@ export function ConversationComposer({ contact }: ConversationComposerProps) {
         <div className="relative p-3">
           {/* Canned Responses Autocomplete Popover */}
           {text.startsWith("/") && (
-            <div className="absolute bottom-full left-3 z-30 mb-2 w-80 rounded-xl border border-border bg-card shadow-lg p-1.5 space-y-1">
+            <div className="absolute bottom-full start-3 z-30 mb-2 w-80 rounded-xl border border-border bg-card shadow-lg p-1.5 space-y-1">
               <div className="px-2 py-1 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-                Canned Responses
+                {t("conversations.cannedResponses")}
               </div>
               {[
-                { title: "Greeting", text: t("conversations.macroGreeting") },
-                { title: "One moment", text: t("conversations.macroWait") },
-                { title: "Resolved", text: t("conversations.macroResolved") },
+                { title: t("conversations.macroGreetingTitle"), text: t("conversations.macroGreeting") },
+                { title: t("conversations.macroWaitTitle"), text: t("conversations.macroWait") },
+                { title: t("conversations.macroResolvedTitle"), text: t("conversations.macroResolved") },
               ].map((macro, idx) => (
                 <button
                   key={idx}
@@ -454,7 +454,7 @@ export function ConversationComposer({ contact }: ConversationComposerProps) {
                     setText(macro.text)
                     textareaRef.current?.focus()
                   }}
-                  className="flex w-full flex-col items-start rounded-lg px-2.5 py-1.5 text-left hover:bg-muted/70 transition-colors"
+                  className="flex w-full flex-col items-start rounded-lg px-2.5 py-1.5 text-start hover:bg-muted/70 transition-colors"
                 >
                   <span className="text-xs font-medium text-foreground">{macro.title}</span>
                   <span className="text-[11px] text-muted-foreground truncate w-full">
@@ -532,7 +532,7 @@ export function ConversationComposer({ contact }: ConversationComposerProps) {
                 <Smile className="h-4 w-4" />
               </button>
               {showEmoji && (
-                <div className="absolute bottom-full left-0 z-50 mb-2 w-[340px] overflow-hidden rounded-xl border border-border bg-card shadow-xl">
+                <div className="absolute bottom-full start-0 z-50 mb-2 w-[340px] overflow-hidden rounded-xl border border-border bg-card shadow-xl">
                   <EmojiPanel onPick={insertEmoji} />
                 </div>
               )}
@@ -612,7 +612,7 @@ export function ConversationComposer({ contact }: ConversationComposerProps) {
                 }
               }}
               className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-              title="Canned responses (/)"
+              title={t("conversations.cannedResponsesShortcut")}
             >
               <Zap className="h-4 w-4" />
             </button>

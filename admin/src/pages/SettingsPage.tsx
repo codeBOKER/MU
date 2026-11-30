@@ -17,6 +17,11 @@ import { cn } from "@/lib/utils"
 function LanguageSettings() {
   const { t } = useTranslation()
   const selectedLocale = (i18n.resolvedLanguage ?? i18n.language).split("-")[0]
+  const localeLabels = {
+    en: "english",
+    es: "spanish",
+    ar: "arabic",
+  } as const
 
   return (
     <Card>
@@ -37,7 +42,7 @@ function LanguageSettings() {
         >
           {SUPPORTED_LOCALES.map((locale) => {
             const isSelected = selectedLocale === locale
-            const label = t(`header.${locale === "en" ? "english" : "spanish"}`)
+            const label = t(`header.${localeLabels[locale]}`)
 
             return (
               <Button

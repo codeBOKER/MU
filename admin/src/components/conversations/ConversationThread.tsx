@@ -87,6 +87,7 @@ function MessageBubbleItem({
 
   return (
     <div
+      dir="ltr"
       className={cn(
         "flex w-full items-end gap-2 my-2.5",
         isInbound ? "justify-start" : "justify-end"
@@ -119,7 +120,7 @@ function MessageBubbleItem({
 
           {/* Text Message */}
           {message.text && (
-            <p className="whitespace-pre-wrap break-words">{message.text}</p>
+            <p dir="auto" className="whitespace-pre-wrap break-words">{message.text}</p>
           )}
 
           {/* Delivery Error Indicator */}
@@ -238,7 +239,7 @@ export function ConversationThread({
             className="h-8 w-8 p-0 lg:hidden text-muted-foreground"
           >
             <Link to="/conversations">
-              <ArrowLeft className="h-4 w-4" />
+              <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
             </Link>
           </Button>
 
@@ -318,9 +319,9 @@ export function ConversationThread({
             title={t("conversations.toggleContact")}
           >
             {isSidebarOpen ? (
-              <PanelRightClose className="h-4 w-4" />
+              <PanelRightClose className="h-4 w-4 rtl:rotate-180" />
             ) : (
-              <PanelRight className="h-4 w-4" />
+              <PanelRight className="h-4 w-4 rtl:rotate-180" />
             )}
           </Button>
 
@@ -380,7 +381,7 @@ export function ConversationThread({
       {activeTab === "messages" ? (
         <div className="relative flex flex-1 flex-col overflow-hidden">
           {/* Floating Action Buttons matching sample.webp (Top-Right inside chat area) */}
-          <div className="absolute right-4 top-4 z-10 hidden sm:flex flex-col gap-2">
+          <div className="absolute end-4 top-4 z-10 hidden sm:flex flex-col gap-2">
             <button
               type="button"
               onClick={onToggleSidebar}
@@ -398,7 +399,7 @@ export function ConversationThread({
               )}
               title={t("conversations.toggleContact")}
             >
-              <PanelRight className="h-4 w-4" />
+              <PanelRight className="h-4 w-4 rtl:rotate-180" />
             </button>
           </div>
 
@@ -463,7 +464,7 @@ export function ConversationThread({
               </div>
               {contact.wa_id && (
                 <div>
-                  <dt className="text-muted-foreground font-medium">WhatsApp ID</dt>
+                  <dt className="text-muted-foreground font-medium">{t("conversations.whatsappId")}</dt>
                   <dd className="mt-1 font-mono text-foreground">{contact.wa_id}</dd>
                 </div>
               )}
@@ -472,7 +473,7 @@ export function ConversationThread({
                 <dd className="mt-1 text-foreground capitalize">{contact.channel}</dd>
               </div>
               <div>
-                <dt className="text-muted-foreground font-medium">Mode</dt>
+                <dt className="text-muted-foreground font-medium">{t("conversations.mode")}</dt>
                 <dd className="mt-1 text-foreground">
                   {isHuman
                     ? t("conversations.humanOperator")

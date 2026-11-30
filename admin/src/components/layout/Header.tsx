@@ -47,7 +47,7 @@ export function Header({
           className="shrink-0"
         >
           {sidebarExpanded ? (
-            <PanelLeftClose className="size-4" />
+            <PanelLeftClose className="size-4 rtl:rotate-180" />
           ) : (
             <Menu className="size-4" />
           )}

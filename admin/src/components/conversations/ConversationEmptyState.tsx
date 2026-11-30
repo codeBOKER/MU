@@ -11,7 +11,7 @@ export function ConversationEmptyState() {
         <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-primary/10 text-primary shadow-xs ring-8 ring-primary/5">
           <MessageSquare className="h-10 w-10 text-primary stroke-[1.5]" />
         </div>
-        <div className="absolute -bottom-2 -right-2 flex h-8 w-8 items-center justify-center rounded-xl bg-card border border-border text-brand shadow-xs">
+        <div className="absolute -bottom-2 -end-2 flex h-8 w-8 items-center justify-center rounded-xl bg-card border border-border text-brand shadow-xs">
           <Sparkles className="h-4 w-4 text-brand" />
         </div>
       </div>

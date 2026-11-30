@@ -24,8 +24,8 @@ export function ConversationsPage() {
         className={cn(
           "h-full min-h-0 shrink-0 overflow-hidden transition-[width,flex] duration-300 ease-in-out motion-reduce:transition-none",
           hasSelection
-            ? "hidden lg:flex lg:w-[350px] lg:flex-none lg:border-r lg:border-border xl:w-[380px]"
-            : "flex w-full min-w-0 flex-none lg:w-[350px] lg:border-r lg:border-border xl:w-[380px]"
+            ? "hidden lg:flex lg:w-[350px] lg:flex-none lg:border-e lg:border-border xl:w-[380px]"
+            : "flex w-full min-w-0 flex-none lg:w-[350px] lg:border-e lg:border-border xl:w-[380px]"
         )}
       >
         <ConversationListPanel selectedContactId={contactId} />
@@ -48,7 +48,7 @@ export function ConversationsPage() {
               </div>
 
               {isSidebarOpen && (
-                <div className="hidden h-full w-80 shrink-0 border-l border-border xl:flex">
+                <div className="hidden h-full w-80 shrink-0 border-s border-border xl:flex">
                   <ContactDetailsSidebar
                     contact={contact}
                     onClose={() => setIsSidebarOpen(false)}

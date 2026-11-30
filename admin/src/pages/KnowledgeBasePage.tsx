@@ -168,7 +168,7 @@ function SearchPreview() {
             placeholder={t("knowledge.preview.placeholder")}
           />
           <Button type="submit" disabled={isFetching || input.trim() === ""}>
-            <Search className="mr-2 h-4 w-4" />
+            <Search className="me-2 h-4 w-4" />
             {t("knowledge.preview.run")}
           </Button>
         </form>
@@ -186,7 +186,7 @@ function SearchPreview() {
                 <div className="flex items-center justify-between gap-2">
                   <p className="truncate text-sm font-medium">
                     {hit.filename}
-                    <span className="ml-2 font-normal text-muted-foreground">
+                    <span className="ms-2 font-normal text-muted-foreground">
                       {t("knowledge.preview.chunk", { seq: hit.seq + 1 })}
                     </span>
                   </p>
@@ -297,9 +297,9 @@ export function KnowledgeBasePage() {
                   <TableHead>{t("knowledge.columns.type")}</TableHead>
                   <TableHead>{t("knowledge.columns.size")}</TableHead>
                   <TableHead>{t("knowledge.columns.status")}</TableHead>
-                  <TableHead className="text-right">{t("knowledge.columns.chunks")}</TableHead>
+                  <TableHead className="text-end">{t("knowledge.columns.chunks")}</TableHead>
                   <TableHead>{t("knowledge.columns.uploaded")}</TableHead>
-                  <TableHead className="w-28 text-right">{t("common.actions")}</TableHead>
+                  <TableHead className="w-28 text-end">{t("common.actions")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -317,7 +317,7 @@ export function KnowledgeBasePage() {
                     <TableCell>
                       <DocumentStatusBadge status="uploading" />
                     </TableCell>
-                    <TableCell className="text-right text-sm text-muted-foreground">—</TableCell>
+                    <TableCell className="text-end text-sm text-muted-foreground">—</TableCell>
                     <TableCell className="text-sm text-muted-foreground">—</TableCell>
                     <TableCell />
                   </TableRow>
@@ -339,13 +339,13 @@ export function KnowledgeBasePage() {
                         detail={document.error_detail}
                       />
                     </TableCell>
-                    <TableCell className="text-right font-mono text-sm text-muted-foreground">
+                    <TableCell className="text-end font-mono text-sm text-muted-foreground">
                       {document.status === "ready" ? document.chunk_count : "—"}
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
                       {new Date(document.created_at + "Z").toLocaleDateString(i18n.language)}
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-end">
                       {document.status === "error" && document.can_reprocess && (
                         <Button
                           variant="ghost"

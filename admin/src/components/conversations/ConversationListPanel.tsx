@@ -215,7 +215,7 @@ export function ConversationListPanel({
       {/* Search Input */}
       <div className="p-3 pb-2">
         <div className="relative">
-          <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Search className="absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <input
             type="text"
             value={search}
@@ -224,13 +224,13 @@ export function ConversationListPanel({
               setPage(1)
             }}
             placeholder={t("conversations.searchPlaceholder")}
-            className="w-full rounded-md border border-input bg-background pl-8 pr-7 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+            className="w-full rounded-md border border-input bg-background ps-8 pe-7 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
           />
           {search && (
             <button
               type="button"
               onClick={() => setSearch("")}
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              className="absolute end-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
             >
               <X className="h-3 w-3" />
             </button>
@@ -336,7 +336,7 @@ export function ConversationListPanel({
                       </span>
                     </span>
 
-                    <span className="flex items-center gap-1 shrink-0 ml-1">
+                    <span className="flex items-center gap-1 shrink-0 ms-1">
                       <span className="flex items-center gap-1 text-[10px]">
                         {contact.mode === "human" ? (
                           <User className="h-3 w-3" />

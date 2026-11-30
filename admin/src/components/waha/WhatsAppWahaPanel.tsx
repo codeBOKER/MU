@@ -202,7 +202,7 @@ export function WhatsAppWahaPanel() {
                   type="button"
                   aria-pressed={channel.id === activeId}
                   onClick={() => setSelectedId(channel.id)}
-                  className="rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                  className="rounded-lg text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 >
                   <Card className={cn("h-full transition-colors hover:border-foreground/30", channel.id === activeId && "border-brand ring-2 ring-brand/30")}>
                     <CardContent className="flex items-start justify-between gap-3 p-4">

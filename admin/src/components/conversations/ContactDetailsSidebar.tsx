@@ -85,7 +85,7 @@ export function ContactDetailsSidebar({
   const operatorInitials = getInitials(operatorName)
 
   return (
-    <div className="flex h-full w-full flex-col border-l border-border bg-card overflow-y-auto">
+    <div className="flex h-full w-full flex-col border-s border-border bg-card overflow-y-auto">
       {/* Header */}
       <div className="flex items-center justify-between border-b border-border px-4 py-3">
         <h3 className="text-sm font-semibold text-foreground tracking-tight">
@@ -123,11 +123,11 @@ export function ContactDetailsSidebar({
             {lead?.notes ||
               (contact.handoff_reason
                 ? `Handoff requested: ${contact.handoff_reason}`
-                : "Head of Operations at Northwind Traders. Customer since 2023 and an internal product champion.")}
+                : t("conversations.sampleContactDescription"))}
           </p>
 
           {/* Contact Details List */}
-          <div className="mt-4 w-full rounded-xl border border-border bg-background/50 p-3 space-y-2.5 text-xs text-left">
+          <div className="mt-4 w-full rounded-xl border border-border bg-background/50 p-3 space-y-2.5 text-xs text-start">
             {/* Email */}
             <div className="flex items-center justify-between gap-2">
               <span className="flex items-center gap-2 text-muted-foreground truncate">
@@ -173,14 +173,14 @@ export function ContactDetailsSidebar({
             {/* Company */}
             <div className="flex items-center gap-2 text-muted-foreground">
               <Building2 className="h-3.5 w-3.5 shrink-0" />
-              <span>{lead?.extra?.company || "Northwind Traders"}</span>
+              <span>{lead?.extra?.company || t("conversations.sampleCompany")}</span>
             </div>
 
             {/* Location */}
             <div className="flex items-center gap-2 text-muted-foreground">
               <MapPin className="h-3.5 w-3.5 shrink-0" />
               <span className="flex items-center gap-1.5">
-                <span>{lead?.extra?.location || "San Francisco, United States"}</span>
+                <span>{lead?.extra?.location || t("conversations.sampleLocation")}</span>
                 <span>🇺🇸</span>
               </span>
             </div>
@@ -229,7 +229,7 @@ export function ContactDetailsSidebar({
             <button
               type="button"
               className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-              title="Branch / Merge"
+              title={t("conversations.branchMerge")}
             >
               <GitFork className="h-3.5 w-3.5" />
             </button>
@@ -288,7 +288,7 @@ export function ContactDetailsSidebar({
                     <button
                       type="button"
                       disabled={setMode.isPending}
-                      className="flex w-full items-center justify-between rounded-lg border border-border bg-background p-2 text-left transition-colors hover:bg-muted/50 shadow-2xs"
+                      className="flex w-full items-center justify-between rounded-lg border border-border bg-background p-2 text-start transition-colors hover:bg-muted/50 shadow-2xs"
                     >
                       <div className="flex items-center gap-2">
                         <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 text-[10px] font-bold">
@@ -330,7 +330,7 @@ export function ContactDetailsSidebar({
                   <DropdownMenuTrigger asChild>
                     <button
                       type="button"
-                      className="flex w-full items-center justify-between rounded-lg border border-border bg-background p-2 text-left transition-colors hover:bg-muted/50 shadow-2xs"
+                      className="flex w-full items-center justify-between rounded-lg border border-border bg-background p-2 text-start transition-colors hover:bg-muted/50 shadow-2xs"
                     >
                       <div className="flex items-center gap-2">
                         <BarChart2 className="h-4 w-4 text-warning" />
@@ -418,15 +418,15 @@ export function ContactDetailsSidebar({
           {macrosOpen && (
             <div className="mt-2.5 space-y-1.5 text-xs">
               {[
-                { title: "Greeting", text: t("conversations.macroGreeting") },
-                { title: "One moment", text: t("conversations.macroWait") },
-                { title: "Resolved", text: t("conversations.macroResolved") },
+                { title: t("conversations.macroGreetingTitle"), text: t("conversations.macroGreeting") },
+                { title: t("conversations.macroWaitTitle"), text: t("conversations.macroWait") },
+                { title: t("conversations.macroResolvedTitle"), text: t("conversations.macroResolved") },
               ].map((macro, idx) => (
                 <button
                   key={idx}
                   type="button"
                   onClick={() => copyToClipboard(macro.text, `macro_${idx}`)}
-                  className="w-full rounded-lg border border-border bg-background p-2 text-left hover:bg-muted/50 transition-colors shadow-2xs"
+                  className="w-full rounded-lg border border-border bg-background p-2 text-start hover:bg-muted/50 transition-colors shadow-2xs"
                 >
                   <p className="font-medium text-foreground">{macro.title}</p>
                   <p className="truncate text-[11px] text-muted-foreground">

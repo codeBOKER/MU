@@ -36,7 +36,8 @@
     "logout": "Cerrar sesión",
     "language": "Idioma",
     "english": "Inglés",
-    "spanish": "Español"
+    "spanish": "Español",
+    "arabic": "Árabe"
   },
   "settings": {
     "title": "Configuración",
@@ -275,6 +276,17 @@
     "macroGreeting": "¡Hola! ¿En qué puedo ayudarte hoy?",
     "macroWait": "Un momento por favor, estoy revisando esto.",
     "macroResolved": "¡Me alegro de haber ayudado! Escríbenos cuando quieras.",
+    "macroGreetingTitle": "Saludo",
+    "macroWaitTitle": "Un momento",
+    "macroResolvedTitle": "Resuelto",
+    "cannedResponses": "Respuestas guardadas",
+    "cannedResponsesShortcut": "Respuestas guardadas (/)",
+    "branchMerge": "Rama / Fusión",
+    "whatsappId": "ID de WhatsApp",
+    "mode": "Modo",
+    "sampleContactDescription": "Responsable de operaciones en Northwind Traders. Cliente desde 2023 y promotor interno del producto.",
+    "sampleCompany": "Northwind Traders",
+    "sampleLocation": "San Francisco, Estados Unidos",
     "tips": {
       "title": "¿Sabías que?",
       "search": "Busca por nombre, teléfono o ID para ir directo al hilo de un cliente.",
@@ -377,8 +389,7 @@
       "stopped": "Desconectado",
       "failed": "Error",
       "unreachable": "Inaccesible",
-      "unconfigured": "Sin configurar",
-      "unreachable": "Inaccesible"
+      "unconfigured": "Sin configurar"
     },
     "actions": {
       "refresh": "Actualizar",

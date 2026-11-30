@@ -201,7 +201,7 @@ function SearchPreview() {
             placeholder={t("faq.preview.placeholder")}
           />
           <Button type="submit" disabled={isFetching || input.trim() === ""}>
-            <Search className="mr-2 h-4 w-4" />
+            <Search className="me-2 h-4 w-4" />
             {t("faq.preview.run")}
           </Button>
         </form>
@@ -284,12 +284,12 @@ export function FaqPage() {
             disabled={reembedAll.isPending || !entries?.length}
           >
             <RefreshCw
-              className={`mr-2 h-4 w-4 ${reembedAll.isPending ? "animate-spin" : ""}`}
+              className={`me-2 h-4 w-4 ${reembedAll.isPending ? "animate-spin" : ""}`}
             />
             {t("faq.reembedAll")}
           </Button>
           <Button onClick={openCreate}>
-            <Plus className="mr-2 h-4 w-4" />
+            <Plus className="me-2 h-4 w-4" />
             {t("faq.newEntry")}
           </Button>
         </div>
@@ -310,7 +310,7 @@ export function FaqPage() {
                   <TableHead>{t("faq.question")}</TableHead>
                   <TableHead>{t("faq.tags")}</TableHead>
                   <TableHead>{t("faq.updatedAt")}</TableHead>
-                  <TableHead className="w-28 text-right">{t("common.actions")}</TableHead>
+                  <TableHead className="w-28 text-end">{t("common.actions")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -341,7 +341,7 @@ export function FaqPage() {
                     <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
                       {new Date(entry.updated_at + "Z").toLocaleDateString(i18n.language)}
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-end">
                       <Button variant="ghost" size="sm" onClick={() => openEdit(entry)}>
                         <Pencil className="h-4 w-4" />
                         <span className="sr-only">{t("common.edit")}</span>

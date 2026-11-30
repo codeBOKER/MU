@@ -48,10 +48,6 @@ export function ChannelsPage() {
   const { t } = useTranslation()
   const [selectedChannel, setSelectedChannel] = useState<ChannelId | null>(null)
   const [cloudValues, setCloudValues] = useState<Record<string, string>>({})
-  const [wahaValues, setWahaValues] = useState<Record<string, string>>({
-    WAHA_BASE_URL: "http://waha:3000",
-    WAHA_SESSION: "default",
-  })
   const [telegramValues, setTelegramValues] = useState<Record<string, string>>({})
 
   const updateValues = (
@@ -103,31 +99,6 @@ export function ChannelsPage() {
     },
   ]
 
-  const wahaFields: ChannelEnvField[] = [
-    {
-      key: "WAHA_BASE_URL",
-      label: t("channels.waha.baseUrl"),
-      required: true,
-      placeholder: "http://waha:3000",
-    },
-    {
-      key: "WAHA_API_KEY",
-      label: t("channels.waha.apiKey"),
-      secret: true,
-      required: true,
-    },
-    {
-      key: "WAHA_SESSION",
-      label: t("channels.waha.session"),
-      placeholder: "default",
-    },
-    {
-      key: "WAHA_WEBHOOK_HMAC_KEY",
-      label: t("channels.waha.webhookSecret"),
-      secret: true,
-    },
-  ]
-
   const telegramFields: ChannelEnvField[] = [
     {
       key: "TELEGRAM_BOT_TOKEN",
@@ -161,7 +132,7 @@ export function ChannelsPage() {
               type="button"
               aria-pressed={selected}
               onClick={() => setSelectedChannel(channel.id)}
-              className="rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              className="rounded-lg text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
               <Card
                 className={cn(
