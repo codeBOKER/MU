@@ -17,6 +17,55 @@ make migrate
 make dev                 # http://localhost:8090  (/docs) — port via PORT in .env
 ```
 
+## Managed WhatsApp via WAHA/GOWS
+
+Core manages one WAHA container and any number of independent WhatsApp
+sessions. The Docker Engine API is accessed through the Python Docker SDK.
+Core pulls the pinned `devlikeapro/waha:gows-2026.10.1` image on first use,
+sets GOWS and generated API/webhook secrets, creates the persistent
+`chasqui-waha-sessions` Docker volume, and keeps WAHA's API on Core's private
+Docker network (or loopback for a native Core process). The WAHA management
+API is not published publicly.
+
+Docker Engine must be available to the Core process. In a container
+deployment, grant Core access to the Docker socket/API and attach the managed
+container to a private network shared with Core and the existing
+`whatsapp-waha` adapter. The root Compose setup does this for local use. For a
+native Core process, Core automatically configures WAHA to call
+`http://host.docker.internal:<PORT>/webhooks/waha`; the managed container gets
+the host-gateway mapping it needs. Set `WAHA_WEBHOOK_URL` only when using a
+remote Docker host or a custom callback address. On startup, Core repairs old
+managed sessions whose webhook still points to the Compose-only `core` name.
+Set the existing `INTERNAL_API_KEY` to a strong shared value in Core and the
+`whatsapp-waha` adapter; Core uses it to deliver the WAHA API key to that
+adapter over the private runtime endpoint. Compose supplies a development key.
+Optional deployment settings are `WAHA_DOCKER_IMAGE`,
+`WAHA_DOCKER_CONTAINER_NAME`, `WAHA_DOCKER_VOLUME`,
+`WAHA_DOCKER_NETWORK`, and `WAHA_START_TIMEOUT_SECONDS`. No WAHA `.env`, API
+key, dashboard access, or manual session setup is required.
+
+To connect accounts, open **Admin → Channels → WhatsApp via WAHA**, enter an
+optional account name, and select **+ Add WhatsApp Account**. Core starts the
+shared WAHA container if needed, creates a stable session for that account,
+and displays its QR code. Scan it in WhatsApp under **Linked Devices**. Add
+another account the same way; sessions, connection state, and conversation
+identities remain independent. Restart, disconnect and delete actions are
+available on each account card. Deleting an account logs out and removes its
+WAHA session while retaining its existing Chasqui conversation history.
+
+The session mapping and generated runtime keys are stored in Postgres. GOWS
+authentication files live in the named Docker volume and survive Core/WAHA
+restarts and application upgrades. An Alembic migration adds the managed
+channel and runtime tables plus the account dimension on contacts.
+
+Troubleshooting: `DOCKER_UNAVAILABLE` means Core cannot reach the Docker
+Engine; check socket/API access and, in Compose, `DOCKER_GID`. An image pull
+failure usually means the host cannot reach the configured registry. A
+webhook retry or `GATEWAY_UNREACHABLE` error means the WAHA callback or
+`whatsapp-waha` adapter address is not reachable from the containers. WAHA
+startup timeouts are returned to Admin with the configured image name and
+Core log details.
+
 ## The agent
 
 `POST /ingest` runs a real LangGraph turn (LangChain v1 `create_agent`):
@@ -135,6 +184,12 @@ JWT-protected endpoints backing the [admin panel](../admin/README.md)
   message's stored media; the panel feeds it to `<img>`/`<audio>`.
 - `GET /admin/modules/faq/search?q=` — retrieval preview with similarity
   scores (module-contributed, like the rest of `/admin/modules/faq/*`).
+- `/admin/waha/channels` — create/list WAHA accounts; channel-specific
+  `/{id}`, `/status`, `/qr`, `/restart`, `/disconnect`, `/stop` and DELETE
+  routes manage one session per account. `/webhooks/waha` validates WAHA's
+  HMAC-SHA512 signature, records direct messages sent from a linked phone as
+  outbound history, forwards received messages through the existing adapter,
+  and routes failed `message.ack` events through Core's delivery-status endpoint.
 
 ## Human handoff & outbound (ADR-004)
 
@@ -160,7 +215,7 @@ Handoffs can notify, both optional and best-effort (`app/services/notify_service
 ## Inbound coalescing (ADR-008)
 
 People fragment a thought across several quick messages. With
-`INBOUND_DEBOUNCE_SECONDS > 0` (**default 5**), `/ingest` persists each inbound
+`INBOUND_DEBOUNCE_SECONDS > 0` (**default 1**), `/ingest` persists each inbound
 and arms a per-conversation silence window instead of replying inline; after the
 burst settles, a Postgres-backed worker (`FOR UPDATE SKIP LOCKED`, multi-replica
 safe, no broker) folds the whole batch into **one** turn and dispatches the reply

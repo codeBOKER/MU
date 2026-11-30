@@ -230,14 +230,6 @@ export function ChannelsPage() {
 
           {selectedChannel === "whatsapp-waha" && (
             <div className="space-y-4">
-              <ChannelEnvironmentForm
-                title={t("channels.waha.configTitle")}
-                description={t("channels.waha.configDescription")}
-                destination={t("channels.waha.destination")}
-                fields={wahaFields}
-                values={wahaValues}
-                onChange={updateValues(setWahaValues)}
-              />
               <WhatsAppWahaPanel />
             </div>
           )}

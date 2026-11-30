@@ -11,5 +11,9 @@ from app.models.contact import Contact
 from app.models.conversation import Conversation
 from app.models.memory import Memory
 from app.models.message import Message
+from app.models.waha_channel import WahaChannel, WahaRuntime
 
-__all__ = ["AdminUser", "AgentConfig", "Contact", "Conversation", "Memory", "Message"]
+__all__ = [
+    "AdminUser", "AgentConfig", "Contact", "Conversation", "Memory", "Message",
+    "WahaChannel", "WahaRuntime",
+]

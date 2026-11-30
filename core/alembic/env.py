@@ -16,6 +16,8 @@ from app.models import (  # noqa: F401
     Conversation,
     Memory,
     Message,
+    WahaChannel,
+    WahaRuntime,
 )
 
 # Module-contributed tables (e.g. faq_entries) — discover() imports each

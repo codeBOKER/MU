@@ -107,6 +107,16 @@ class Settings(BaseSettings):
     channel_whatsapp_send_url: str | None = None
     channel_whatsapp_waha_send_url: str | None = None
     channel_whatsapp_waha_url: str | None = None
+    # Core-managed WAHA runtime. The container is private to Core's Docker
+    # network; image and volume names are stable so upgrades preserve sessions.
+    waha_docker_image: str = "devlikeapro/waha:gows-2026.10.1"
+    waha_docker_container_name: str = "chasqui-waha"
+    waha_docker_network: str | None = None
+    waha_docker_volume: str = "chasqui-waha-sessions"
+    # Empty means Core derives a callback URL from the managed Docker network:
+    # the Compose service name in containers, host.docker.internal when native.
+    waha_webhook_url: str | None = None
+    waha_start_timeout_seconds: float = 90.0
     channel_telegram_send_url: str | None = None
     channel_web_send_url: str | None = None
 
@@ -114,13 +124,13 @@ class Settings(BaseSettings):
     # last inbound, then run ONE turn over the whole burst (debounce + coalesce)
     # — coherent reply, 1 turn instead of N. The reply is dispatched via the
     # channel send seam above (deferred), so CHANNEL_<CH>_SEND_URL must be set
-    # for every active channel. Default 5s: long enough to catch a fragmented
-    # send, short enough to stay responsive. 0 = disabled → legacy synchronous
+    # for every active channel. Default 1s: catches short fragments while
+    # keeping replies responsive. 0 = disabled → legacy synchronous
     # reply in the /ingest response (no worker, no send-url requirement).
-    inbound_debounce_seconds: int = 5
+    inbound_debounce_seconds: int = 1
 
     # How often the coalesce worker polls for due conversations (ADR-008).
-    inbound_debounce_poll_seconds: float = 1.0
+    inbound_debounce_poll_seconds: float = 0.25
 
     # Handoff notifications (ADR-004) — both OPTIONAL, both best-effort
     # (failures log, never break the turn). Webhook covers Slack/Zapier/n8n;

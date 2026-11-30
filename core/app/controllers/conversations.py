@@ -11,6 +11,7 @@ a contact that doesn't exist yet is a 404 (no create).
 """
 
 import logging
+import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func
@@ -38,13 +39,16 @@ async def read_history(
     external_id: str,
     session: AsyncSession = Depends(get_session),
     limit: int = Query(default=50, ge=1, le=200),
+    channel_instance_id: uuid.UUID | None = Query(default=None),
 ):
     """Recent messages for `(channel, external_id)`, newest first.
 
     Read-only: 404 when the contact doesn't exist yet. Mirrors the admin
     timeline serialization (`has_media` boolean, no payloads).
     """
-    contact = await find_contact(session, channel, external_id)
+    contact = await find_contact(
+        session, channel, external_id, channel_instance_id
+    )
     if contact is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

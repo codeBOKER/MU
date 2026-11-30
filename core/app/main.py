@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, Depends, FastAPI
 
-from app.controllers import base, conversations, ingest
+from app.controllers import base, conversations, ingest, waha_webhook
 from app.controllers.admin import (
     auth_router,
     config_router,
@@ -13,10 +13,11 @@ from app.controllers.admin import (
     tools_router,
     waha_router,
 )
+from app.controllers.admin.waha_channels import router as waha_channels_router
 from app.core.config import settings
 from app.core.dependencies import get_current_admin
 from app.core.middleware import setup_cors
-from app.db.session import close_db, init_db
+from app.db.session import async_session_factory, close_db, init_db
 from app.modules import registry
 
 # Discover tool modules at import time (idempotent) so module admin routes
@@ -74,11 +75,27 @@ async def lifespan(app: FastAPI):
         worker_stop = asyncio.Event()
         worker_task = asyncio.create_task(coalesce_worker.run_loop(worker_stop))
 
+    async def restore_waha():
+        from app.services.waha_channels import restore_channels
+
+        try:
+            async with async_session_factory() as session:
+                await restore_channels(session)
+        except Exception:
+            logger.exception("Could not restore managed WAHA sessions at startup")
+
+    waha_restore_task = asyncio.create_task(restore_waha())
+
     yield
 
     if worker_task is not None:
         worker_stop.set()
         await worker_task
+    waha_restore_task.cancel()
+    try:
+        await waha_restore_task
+    except asyncio.CancelledError:
+        pass
     await close_db()
 
 
@@ -115,7 +132,15 @@ admin_router.include_router(
 )
 admin_router.include_router(media_router, prefix="/media", tags=["admin-media"])
 admin_router.include_router(waha_router, prefix="/waha", tags=["admin-waha"])
+admin_router.include_router(
+    waha_channels_router, prefix="/waha", tags=["admin-waha-channels"]
+)
 app.include_router(admin_router)
+
+# WAHA signs callbacks with HMAC. Core verifies first, then forwards message
+# events to the existing WhatsApp gateway so it keeps owning channel handling.
+app.include_router(waha_webhook.router, prefix="/webhooks", tags=["webhooks"])
+app.include_router(waha_webhook.internal_router, prefix="/internal/waha", tags=["internal-waha"])
 
 # Module admin routes — every module's register_admin_routes() mounts under
 # /admin/modules/<name>, JWT-protected as a whole (§8)

@@ -238,8 +238,32 @@ export interface WahaStatusResponse {
 
 export interface WahaQrResponse {
   session: string
+  channel_id?: string | null
   qr_data_uri: string
   mimetype: string
+}
+
+export interface WahaChannel {
+  id: string
+  session_id: string
+  display_name: string
+  status: WahaSessionStatus
+  exists: boolean
+  me: {
+    id?: string
+    pushName?: string
+    [key: string]: unknown
+  } | null
+  phone_number: string | null
+  last_connected_at: string | null
+  last_error: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface WahaChannelCreate {
+  display_name: string
+  request_id: string
 }
 
 export interface WahaSyncedMessagePreview {

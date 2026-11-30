@@ -7,6 +7,7 @@ handled explicitly instead of crashing the webhook.
 
 import base64
 import logging
+import uuid
 from datetime import datetime, timezone
 
 from app.core.config import settings
@@ -151,17 +152,29 @@ def normalize_message(event: dict) -> dict | None:
             "error": media.get("error"),
         }
 
+    session_id = event.get("session")
+    channel_instance_id = None
+    if isinstance(session_id, str) and session_id.startswith("chasqui_"):
+        try:
+            channel_instance_id = str(uuid.UUID(hex=session_id.removeprefix("chasqui_")))
+        except ValueError:
+            channel_instance_id = None
+
+    contact = {
+        "external_id": chat_id,
+        "wa_id": _wa_id(chat_id) or _pn_from_payload(payload),
+        "display_name": _display_name(payload),
+        "metadata": {
+            "waha_chat_id": chat_id,
+            "waha_session": session_id,
+        },
+    }
+    if channel_instance_id:
+        contact["channel_instance_id"] = channel_instance_id
+
     return {
         "channel": CHANNEL,
-        "contact": {
-            "external_id": chat_id,
-            "wa_id": _wa_id(chat_id) or _pn_from_payload(payload),
-            "display_name": _display_name(payload),
-            "metadata": {
-                "waha_chat_id": chat_id,
-                "waha_session": event.get("session"),
-            },
-        },
+        "contact": contact,
         "message": {
             "type": mtype,
             "text": text,
@@ -169,7 +182,7 @@ def normalize_message(event: dict) -> dict | None:
             "raw": {
                 "wamid": payload.get("id"),
                 "waha_chat_id": chat_id,
-                "waha_session": event.get("session"),
+                "waha_session": session_id,
                 "source": payload.get("source"),
                 "media": media_raw,
             },
@@ -208,7 +221,11 @@ async def _enrich_contact(payload: dict, event: dict, waha: WahaClient) -> None:
         return
 
     # 1. Resolve phone number if missing and chat_id is @lid
-    if not contact.get("wa_id") and chat_id.lower().endswith("@lid"):
+    if (
+        not contact.get("wa_id")
+        and not contact.get("display_name")
+        and chat_id.lower().endswith("@lid")
+    ):
         if hasattr(waha, "get_lid_pn"):
             try:
                 pn = await waha.get_lid_pn(chat_id)
@@ -222,7 +239,7 @@ async def _enrich_contact(payload: dict, event: dict, waha: WahaClient) -> None:
                 logger.warning("Failed to resolve LID %s: %s", chat_id, exc)
 
     # 2. Resolve display_name and/or fallback wa_id via contacts API if needed
-    if not contact.get("display_name") or not contact.get("wa_id"):
+    if not contact.get("display_name") and not contact.get("wa_id"):
         if hasattr(waha, "get_contact"):
             try:
                 contact_info = await waha.get_contact(chat_id)
@@ -287,6 +304,37 @@ async def process_event(
     if event_type == "session.status":
         _log_session_status(event)
         return "ignored"
+    if event_type == "message.ack":
+        payload = _as_dict(event.get("payload"))
+        ack_name = str(payload.get("ackName") or "").upper()
+        ack = payload.get("ack")
+        if payload.get("fromMe") is not True or not (
+            ack_name == "ERROR" or (isinstance(ack, int) and ack < 0)
+        ):
+            return "ignored"
+        message_id = payload.get("id")
+        if not isinstance(message_id, str) or not message_id:
+            return "ignored"
+        key = event_key(event, raw_body)
+        if not dedup.claim(key):
+            logger.info("Duplicate WAHA delivery status ignored: %s", key)
+            return "duplicate"
+        details = _as_dict(payload.get("_data"))
+        detail = str(
+            details.get("error")
+            or f"WAHA delivery acknowledgment: {ack_name or ack}"
+        )
+        try:
+            await core.notify_status(
+                message_id=message_id,
+                status="failed",
+                code="WAHA_ACK_ERROR",
+                detail=detail[:500],
+            )
+        except Exception:
+            dedup.release(key)
+            raise
+        return "status"
     if event_type not in ("message", "message.any"):
         return "ignored"
 

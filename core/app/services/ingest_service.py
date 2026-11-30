@@ -29,14 +29,26 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core import storage
 from app.core.config import settings
-from app.models import Contact, Conversation, Message
+from app.models import Contact, Conversation, Message, WahaChannel
 from app.schemas.ingest import ContactPayload, IngestRequest, IngestResponse
 from app.services import memory_service, orchestrator
 
 logger = logging.getLogger(__name__)
 
 
-async def acquire_turn_lock(session: AsyncSession, channel: str, external_id: str) -> None:
+class ChannelInstanceError(Exception):
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+async def acquire_turn_lock(
+    session: AsyncSession,
+    channel: str,
+    external_id: str,
+    channel_instance_id: uuid.UUID | None = None,
+) -> None:
     """Serialize concurrent turns for one identity (Etapa 1, core#6).
 
     Transaction-scoped advisory lock: auto-released on commit/rollback, held
@@ -45,7 +57,7 @@ async def acquire_turn_lock(session: AsyncSession, channel: str, external_id: st
     """
     await session.execute(
         text("SELECT pg_advisory_xact_lock(hashtext(:key))"),
-        {"key": f"{channel}:{external_id}"},
+        {"key": f"{channel}:{channel_instance_id or ''}:{external_id}"},
     )
 
 
@@ -59,7 +71,10 @@ def _to_naive_utc(dt: datetime | None) -> datetime:
 
 
 async def find_contact(
-    session: AsyncSession, channel: str, external_id: str
+    session: AsyncSession,
+    channel: str,
+    external_id: str,
+    channel_instance_id: uuid.UUID | None = None,
 ) -> Contact | None:
     """Read-only lookup by (channel, external_id) — no create.
 
@@ -70,6 +85,7 @@ async def find_contact(
         select(Contact).where(
             Contact.channel == channel,
             Contact.external_id == external_id,
+            Contact.channel_instance_id == channel_instance_id,
         )
     )
     return result.first()
@@ -87,6 +103,7 @@ async def upsert_contact(
         select(Contact).where(
             Contact.channel == channel,
             Contact.external_id == payload.external_id,
+            Contact.channel_instance_id == payload.channel_instance_id,
         )
     )
     contact = result.first()
@@ -95,6 +112,7 @@ async def upsert_contact(
         contact = Contact(
             channel=channel,
             external_id=payload.external_id,
+            channel_instance_id=payload.channel_instance_id,
             wa_id=payload.wa_id,
             display_name=payload.display_name,
             meta=payload.metadata,
@@ -187,7 +205,23 @@ async def _persist_inbound(
 
 async def handle_ingest(session: AsyncSession, request: IngestRequest) -> IngestResponse:
     """Accept one canonical inbound; reply synchronously or defer to the worker."""
-    await acquire_turn_lock(session, request.channel, request.contact.external_id)
+    instance_id = request.contact.channel_instance_id
+    if instance_id is not None:
+        if request.channel != "whatsapp-waha":
+            raise ChannelInstanceError(
+                "INVALID_CHANNEL_INSTANCE",
+                "channel_instance_id is only valid for whatsapp-waha",
+            )
+        channel = await session.get(WahaChannel, instance_id)
+        if channel is None or channel.is_deleted:
+            raise ChannelInstanceError(
+                "CHANNEL_INSTANCE_NOT_FOUND",
+                "WhatsApp account is missing or has been deleted",
+            )
+
+    await acquire_turn_lock(
+        session, request.channel, request.contact.external_id, instance_id
+    )
 
     contact = await upsert_contact(session, request.channel, request.contact)
     conversation = await get_or_create_conversation(session, contact.id)

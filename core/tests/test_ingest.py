@@ -11,7 +11,7 @@ import pytest
 from sqlmodel import select
 
 from app.core import storage
-from app.models import Contact, Conversation, Message
+from app.models import Contact, Conversation, Message, WahaChannel
 from app.schemas.ingest import OutboundMessage
 from app.services import orchestrator
 
@@ -153,6 +153,57 @@ async def test_different_channel_same_external_id_is_a_new_contact(client, sessi
     contacts = (await session.exec(select(Contact))).all()
     assert len(contacts) == 2
     assert {c.channel for c in contacts} == {"whatsapp", "web"}
+
+
+async def test_same_whatsapp_chat_on_two_waha_accounts_stays_independent(
+    client, session
+):
+    first = WahaChannel(session_id="chasqui_first", display_name="First line")
+    second = WahaChannel(session_id="chasqui_second", display_name="Second line")
+    session.add(first)
+    session.add(second)
+    await session.flush()
+
+    conversation_ids = []
+    for instance in (first, second):
+        body = canonical_payload(
+            channel="whatsapp-waha",
+            contact={
+                "external_id": "51999888777@c.us",
+                "channel_instance_id": str(instance.id),
+                "wa_id": "51999888777",
+                "display_name": "Same chat",
+                "metadata": {},
+            },
+        )
+        response = await client.post("/ingest", json=body)
+        assert response.status_code == 200
+        conversation_ids.append(response.json()["conversation_id"])
+
+    contacts = (
+        await session.exec(
+            select(Contact).where(Contact.channel == "whatsapp-waha")
+        )
+    ).all()
+    assert len(contacts) == 2
+    assert {contact.channel_instance_id for contact in contacts} == {first.id, second.id}
+    assert conversation_ids[0] != conversation_ids[1]
+
+
+async def test_ingest_rejects_unknown_waha_account(client):
+    response = await client.post(
+        "/ingest",
+        json=canonical_payload(
+            channel="whatsapp-waha",
+            contact={
+                "external_id": "51999888777@c.us",
+                "channel_instance_id": str(uuid.uuid4()),
+            },
+        ),
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"]["code"] == "CHANNEL_INSTANCE_NOT_FOUND"
 
 
 # --- Sprint 6: media persistence (ADR-003) -------------------------------

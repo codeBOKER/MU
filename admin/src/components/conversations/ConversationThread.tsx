@@ -445,7 +445,7 @@ export function ConversationThread({
           </div>
 
           {/* Composer */}
-          <div className="mx-auto w-full max-w-3xl">
+          <div className="mx-auto w-full">
             <ConversationComposer contact={contact} />
           </div>
         </div>

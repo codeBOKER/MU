@@ -90,6 +90,11 @@ async def send_message(
             "channel": contact.channel,
             "external_id": contact.external_id,
             "wa_id": contact.wa_id,
+            "channel_instance_id": (
+                str(contact.channel_instance_id)
+                if contact.channel_instance_id
+                else None
+            ),
         },
         "message": {
             "type": type,

@@ -17,7 +17,7 @@ from app.core.config import settings
 from app.db.session import get_session
 from app.models import Message
 from app.schemas.ingest import ChannelStatusUpdate, IngestRequest, IngestResponse
-from app.services.ingest_service import handle_ingest
+from app.services.ingest_service import ChannelInstanceError, handle_ingest
 
 logger = logging.getLogger(__name__)
 
@@ -42,7 +42,13 @@ async def ingest(
     session: AsyncSession = Depends(get_session),
 ) -> IngestResponse:
     """Receive one canonical inbound message and return the agent's reply."""
-    return await handle_ingest(session, request)
+    try:
+        return await handle_ingest(session, request)
+    except ChannelInstanceError as exc:
+        raise HTTPException(
+            status_code=404 if exc.code == "CHANNEL_INSTANCE_NOT_FOUND" else 422,
+            detail={"code": exc.code, "message": exc.message},
+        ) from exc
 
 
 @router.post("/channel/status", status_code=status.HTTP_204_NO_CONTENT)

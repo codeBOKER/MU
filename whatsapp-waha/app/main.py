@@ -3,6 +3,7 @@ import hashlib
 import hmac
 import json
 import logging
+import uuid
 from contextlib import asynccontextmanager
 from typing import Annotated
 
@@ -120,6 +121,17 @@ def get_dedup() -> DedupStore:
     return dedup_store
 
 
+async def verify_internal_key(
+    x_internal_api_key: Annotated[str | None, Header()] = None,
+) -> None:
+    """Shared secret between core and gateway. Open when unset in local dev."""
+    if settings.internal_api_key and x_internal_api_key != settings.internal_api_key:
+        raise HTTPException(
+            status_code=401,
+            detail={"code": "UNAUTHORIZED", "message": "Invalid internal API key"},
+        )
+
+
 def verify_webhook(
     raw_body: bytes, signature: str | None, algorithm: str | None
 ) -> bool:
@@ -187,15 +199,59 @@ async def webhook(
     return {"status": status}
 
 
-async def verify_internal_key(
-    x_internal_api_key: Annotated[str | None, Header()] = None,
-) -> None:
-    """Shared secret between core and gateway. Open when INTERNAL_API_KEY is unset."""
-    if settings.internal_api_key and x_internal_api_key != settings.internal_api_key:
+async def _managed_waha(session_name: str) -> WahaClient:
+    runtime = await get_core().waha_runtime()
+    return WahaClient(
+        base_url=str(runtime["base_url"]),
+        api_key=str(runtime["api_key"]),
+        session=session_name,
+        timeout=settings.waha_request_timeout,
+        media_timeout=settings.waha_media_timeout,
+        voice_convert=settings.waha_voice_convert,
+        max_media_bytes=settings.max_media_bytes,
+    )
+
+
+@app.post("/internal/webhook", dependencies=[Depends(verify_internal_key)])
+async def internal_webhook(request: Request):
+    """Accept WAHA events forwarded by Core after its HMAC verification."""
+    raw_body = await request.body()
+    try:
+        event = json.loads(raw_body)
+    except json.JSONDecodeError as exc:
         raise HTTPException(
-            status_code=401,
-            detail={"code": "UNAUTHORIZED", "message": "Invalid internal API key"},
+            status_code=400,
+            detail={"code": "INVALID_JSON", "message": "Webhook body is not JSON"},
+        ) from exc
+    if not isinstance(event, dict):
+        raise HTTPException(
+            status_code=400,
+            detail={"code": "INVALID_EVENT", "message": "Webhook body must be an object"},
         )
+    session_name = event.get("session")
+    if not isinstance(session_name, str) or not session_name.startswith("chasqui_"):
+        raise HTTPException(
+            status_code=400,
+            detail={"code": "INVALID_SESSION", "message": "Managed WAHA session is required"},
+        )
+    managed_client = await _managed_waha(session_name)
+    try:
+        status = await process_event(
+            event,
+            raw_body,
+            core=get_core(),
+            waha=managed_client,
+            dedup=get_dedup(),
+        )
+    except Exception as exc:
+        logger.exception("Managed WAHA webhook processing failed")
+        raise HTTPException(
+            status_code=502,
+            detail={"code": "PROCESSING_FAILED", "message": "Could not process WAHA event"},
+        ) from exc
+    finally:
+        await managed_client.close()
+    return {"status": status}
 
 
 def _raise_waha_http(exc: WahaError) -> None:
@@ -211,6 +267,16 @@ def _raise_waha_http(exc: WahaError) -> None:
 async def send_message(payload: SendRequest):
     """Canonical outbound contract (ADR-004) — the mirror of the core's /ingest."""
     try:
+        if payload.contact.channel_instance_id:
+            try:
+                session_name = f"chasqui_{uuid.UUID(payload.contact.channel_instance_id).hex}"
+            except ValueError as exc:
+                raise SendError("INVALID_CHANNEL", 422, "Invalid WhatsApp account identifier") from exc
+            managed_client = await _managed_waha(session_name)
+            try:
+                return await send_canonical(managed_client, payload)
+            finally:
+                await managed_client.close()
         return await send_canonical(get_waha(), payload)
     except SendError as exc:
         raise HTTPException(
@@ -272,14 +338,23 @@ async def waha_qr():
 async def waha_chats(
     limit: int = Query(default=20, ge=1, le=50),
     messages_limit: int = Query(default=20, ge=1, le=50),
+    session: str | None = None,
 ):
     """Fetch at least `limit` recent direct chats and their recent messages."""
+    managed_client = None
+    selected_waha = get_waha()
+    if session and session.startswith("chasqui_"):
+        managed_client = await _managed_waha(session)
+        selected_waha = managed_client
     try:
         chats = await fetch_recent_chats(
-            get_waha(), limit=limit, messages_limit=messages_limit
+            selected_waha, limit=limit, messages_limit=messages_limit
         )
     except WahaError as exc:
         _raise_waha_http(exc)
+    finally:
+        if managed_client:
+            await managed_client.close()
     return {"chats": chats, "total": len(chats)}
 
 

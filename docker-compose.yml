@@ -1,10 +1,12 @@
 # One-command spin-up for collaborators (native local dev with psql + uv + npm
-# remains the primary workflow). Default `docker compose up` starts postgres +
-# core + admin. Channel gateways need credentials, so each is behind a profile:
+# remains available). WAHA is created and managed by Core on demand. The
+# whatsapp-waha service remains the existing channel adapter, not a WAHA server.
+# Other channel gateways need credentials, so each remains behind a profile:
 #   docker compose --profile gateway up    # all channel gateways
 #   docker compose --profile whatsapp up   # just WhatsApp Cloud API (needs ./whatsapp/.env)
-#   docker compose --env-file whatsapp-waha/.env --profile whatsapp-waha up --build  # WhatsApp via WAHA/GOWS
 #   docker compose --profile telegram up   # just Telegram (needs ./telegram/.env)
+name: hala
+
 services:
   postgres:
     image: pgvector/pgvector:pg17
@@ -69,7 +71,7 @@ services:
       POSTGRES_HOST: postgres
       POSTGRES_PORT: "5432"
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: aaba10a8b7
       POSTGRES_DB: hala
       CORS_ORIGINS: "http://localhost:3000,http://127.0.0.1:3000"
       # Media storage (ADR-003): core uploads via the docker network, but
@@ -85,6 +87,16 @@ services:
       CHANNEL_WHATSAPP_SEND_URL: "http://whatsapp:8000/send"
       CHANNEL_WHATSAPP_WAHA_SEND_URL: "http://whatsapp-waha:8003/send"
       CHANNEL_TELEGRAM_SEND_URL: "http://telegram:8001/send"
+      INTERNAL_API_KEY: "${INTERNAL_API_KEY:-devkey}"
+      WAHA_WEBHOOK_URL: "http://core:8090/webhooks/waha"
+      WAHA_DOCKER_IMAGE: "devlikeapro/waha:gows-2026.10.1"
+    # This local Compose service may start managed channel containers through
+    # Docker Engine. Production Core deployments must grant only the required
+    # Docker API access and attach managed containers to a private network.
+    group_add:
+      - "${DOCKER_GID:-999}"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
     command: sh -c "alembic upgrade head && gunicorn app.main:app -w 4 -k uvicorn.workers.UvicornWorker -b 0.0.0.0:8090"
     ports:
       # Override CORE_HOST_PORT if a local `make dev` core already uses 8090.
@@ -111,40 +123,18 @@ services:
     ports:
       - "8000:8000"
 
-  # Self-hosted WhatsApp via WAHA (GOWS engine — no Chromium).
-  # Pinned image: GOWS builds are tagged separately from the default engine.
-  # Dashboard/QR: http://localhost:3001/dashboard (admin / ${WAHA_DASHBOARD_PASSWORD})
-  waha:
-    image: devlikeapro/waha:gows-2026.10.1
-    profiles: ["gateway", "whatsapp-waha"]
-    environment:
-      WHATSAPP_DEFAULT_ENGINE: GOWS
-      WAHA_API_KEY: ${WAHA_API_KEY:-dev-waha-key}
-      WAHA_DASHBOARD_USERNAME: ${WAHA_DASHBOARD_USERNAME:-admin}
-      WAHA_DASHBOARD_PASSWORD: ${WAHA_DASHBOARD_PASSWORD:-dev-waha-dashboard}
-      WAHA_BASE_URL: "http://waha:3000"
-    ports:
-      - "3001:3000"
-    volumes:
-      - wahasessions:/app/.sessions
-
   whatsapp-waha:
     build: ./whatsapp-waha
-    profiles: ["gateway", "whatsapp-waha"]
     depends_on:
       - core
-      - waha
-    env_file:
-      - ./whatsapp-waha/.env
     environment:
       CORE_URL: "http://core:8090"
-      WAHA_BASE_URL: "http://waha:3000"
-      WAHA_API_KEY: ${WAHA_API_KEY:-dev-waha-key}
-      WAHA_WEBHOOK_URL: "http://whatsapp-waha:8003/webhook"
-      WAHA_WEBHOOK_HMAC_KEY: ${WAHA_WEBHOOK_HMAC_KEY:-dev-waha-hmac}
+      INTERNAL_API_KEY: "${INTERNAL_API_KEY:-devkey}"
+      WAHA_BASE_URL: "http://127.0.0.1:3000"
+      WAHA_AUTO_START_SESSION: "false"
       WAHA_DEDUP_DB_PATH: "/app/data/dedup.sqlite3"
     ports:
-      - "8003:8003"
+      - "127.0.0.1:8003:8003"
     volumes:
       - wahadedup:/app/data
 
@@ -178,5 +168,4 @@ services:
 volumes:
   pgdata:
   storagedata:
-  wahasessions:
   wahadedup:

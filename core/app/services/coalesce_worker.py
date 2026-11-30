@@ -89,7 +89,12 @@ async def process_conversation(session_factory, conversation_id) -> bool:
                 )
             ).first()
             # Serialize against a straggler /ingest for the same identity (Etapa 1)
-            await acquire_turn_lock(session, contact.channel, contact.external_id)
+            await acquire_turn_lock(
+                session,
+                contact.channel,
+                contact.external_id,
+                contact.channel_instance_id,
+            )
 
             batch = list(
                 (

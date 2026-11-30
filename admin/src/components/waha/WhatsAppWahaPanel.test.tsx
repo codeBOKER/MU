@@ -1,24 +1,24 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
-import { MemoryRouter } from "react-router-dom"
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import {
-  useWahaLogout,
-  useWahaQr,
-  useWahaRestart,
-  useWahaStart,
-  useWahaStatus,
-  useWahaSyncChats,
+  useCreateWahaChannel,
+  useDeleteWahaChannel,
+  useWahaChannelAction,
+  useWahaChannelQr,
+  useWahaChannelSyncChats,
+  useWahaChannels,
 } from "@/hooks/useWaha"
 import i18n from "@/i18n"
+import type { WahaChannel } from "@/types/api"
 import { WhatsAppWahaPanel } from "./WhatsAppWahaPanel"
 
 vi.mock("@/hooks/useWaha", () => ({
-  useWahaStatus: vi.fn(),
-  useWahaQr: vi.fn(),
-  useWahaStart: vi.fn(),
-  useWahaRestart: vi.fn(),
-  useWahaLogout: vi.fn(),
-  useWahaSyncChats: vi.fn(),
+  useWahaChannels: vi.fn(),
+  useCreateWahaChannel: vi.fn(),
+  useWahaChannelQr: vi.fn(),
+  useWahaChannelSyncChats: vi.fn(),
+  useWahaChannelAction: vi.fn(),
+  useDeleteWahaChannel: vi.fn(),
 }))
 
 function mutationMock(overrides: Record<string, unknown> = {}) {
@@ -31,19 +31,50 @@ function mutationMock(overrides: Record<string, unknown> = {}) {
   } as never
 }
 
+function channel(overrides: Partial<WahaChannel> = {}): WahaChannel {
+  return {
+    id: "account-one",
+    session_id: "chasqui_one",
+    display_name: "Main store",
+    status: "SCAN_QR_CODE",
+    exists: true,
+    me: null,
+    phone_number: null,
+    last_connected_at: null,
+    last_error: null,
+    created_at: "2026-11-29T10:00:00Z",
+    updated_at: "2026-11-29T10:00:00Z",
+    ...overrides,
+  }
+}
+
 describe("WhatsAppWahaPanel", () => {
-  const startMutate = vi.fn()
-  const restartMutate = vi.fn()
-  const logoutMutate = vi.fn()
+  const createMutate = vi.fn()
+  const actionMutate = vi.fn()
+  const deleteMutate = vi.fn()
   const syncMutate = vi.fn()
 
   beforeEach(async () => {
     await i18n.changeLanguage("en")
-    vi.mocked(useWahaStart).mockReturnValue(mutationMock({ mutate: startMutate }))
-    vi.mocked(useWahaRestart).mockReturnValue(mutationMock({ mutate: restartMutate }))
-    vi.mocked(useWahaLogout).mockReturnValue(mutationMock({ mutate: logoutMutate }))
-    vi.mocked(useWahaSyncChats).mockReturnValue(mutationMock({ mutate: syncMutate }))
-    vi.mocked(useWahaQr).mockReturnValue({
+    vi.mocked(useWahaChannels).mockReturnValue({
+      data: [],
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as never)
+    vi.mocked(useCreateWahaChannel).mockReturnValue(
+      mutationMock({ mutate: createMutate })
+    )
+    vi.mocked(useWahaChannelAction).mockReturnValue(
+      mutationMock({ mutate: actionMutate })
+    )
+    vi.mocked(useDeleteWahaChannel).mockReturnValue(
+      mutationMock({ mutate: deleteMutate })
+    )
+    vi.mocked(useWahaChannelSyncChats).mockReturnValue(
+      mutationMock({ mutate: syncMutate })
+    )
+    vi.mocked(useWahaChannelQr).mockReturnValue({
       data: undefined,
       isLoading: false,
       isFetching: false,
@@ -58,51 +89,42 @@ describe("WhatsAppWahaPanel", () => {
     await i18n.changeLanguage("en")
   })
 
-  it("allows starting WhatsApp session when stopped without asking for any API key", () => {
-    vi.mocked(useWahaStatus).mockReturnValue({
-      data: {
-        configured: true,
-        reachable: true,
-        session: "default",
-        status: "STOPPED",
-        exists: false,
-        me: null,
-        error: null,
-      },
-      isLoading: false,
-      refetch: vi.fn(),
-    } as never)
+  it("creates a managed account without asking for WAHA credentials", () => {
+    render(<WhatsAppWahaPanel />)
 
-    render(
-      <MemoryRouter>
-        <WhatsAppWahaPanel />
-      </MemoryRouter>
-    )
-
-    expect(screen.getByText("Disconnected")).toBeTruthy()
+    expect(screen.getByText("No WhatsApp accounts yet. Add an account to start pairing.")).toBeTruthy()
     expect(screen.queryByText(/api key/i)).toBeNull()
+    fireEvent.change(screen.getByLabelText("Account name"), {
+      target: { value: "Main store" },
+    })
+    fireEvent.click(screen.getByRole("button", { name: "+ Add WhatsApp Account" }))
 
-    fireEvent.click(screen.getByRole("button", { name: "Connect WhatsApp" }))
-    expect(startMutate).toHaveBeenCalledOnce()
+    expect(createMutate).toHaveBeenCalledWith(
+      { display_name: "Main store", request_id: expect.any(String) },
+      expect.objectContaining({ onSuccess: expect.any(Function) })
+    )
   })
 
-  it("displays the QR code inside Admin UI when status is SCAN_QR_CODE", () => {
-    vi.mocked(useWahaStatus).mockReturnValue({
-      data: {
-        configured: true,
-        reachable: true,
-        session: "default",
-        status: "SCAN_QR_CODE",
-        exists: true,
-        me: null,
-        error: null,
-      },
+  it("lists independent accounts and displays the selected session QR", () => {
+    const primary = channel()
+    const secondary = channel({
+      id: "account-two",
+      session_id: "chasqui_two",
+      display_name: "Backup line",
+      status: "WORKING",
+      phone_number: "51999111222",
+      me: { id: "51999111222@c.us", pushName: "Backup line" },
+    })
+    vi.mocked(useWahaChannels).mockReturnValue({
+      data: [primary, secondary],
       isLoading: false,
+      isError: false,
       refetch: vi.fn(),
     } as never)
-    vi.mocked(useWahaQr).mockReturnValue({
+    vi.mocked(useWahaChannelQr).mockReturnValue({
       data: {
-        session: "default",
+        session: "chasqui_one",
+        channel_id: primary.id,
         qr_data_uri: "data:image/png;base64,QUJD",
         mimetype: "image/png",
       },
@@ -112,88 +134,43 @@ describe("WhatsAppWahaPanel", () => {
       refetch: vi.fn(),
     } as never)
 
-    render(
-      <MemoryRouter>
-        <WhatsAppWahaPanel />
-      </MemoryRouter>
-    )
+    render(<WhatsAppWahaPanel />)
 
-    const img = screen.getByAltText("WhatsApp login QR code") as HTMLImageElement
-    expect(img.getAttribute("src")).toBe("data:image/png;base64,QUJD")
-    expect(screen.getByText("Scan this QR code with WhatsApp")).toBeTruthy()
+    expect(screen.getByText("+51999111222")).toBeTruthy()
+    expect(screen.getByAltText("WhatsApp login QR code").getAttribute("src")).toBe(
+      "data:image/png;base64,QUJD"
+    )
+    fireEvent.click(screen.getByRole("button", { name: /Backup line/ }))
+    expect(screen.getByText("WhatsApp is connected")).toBeTruthy()
   })
 
-  it("automatically syncs and renders at least 10 recent chats after login", () => {
-    const sampleChats = Array.from({ length: 10 }, (_, idx) => ({
-      contact_id: `contact-${idx + 1}`,
-      external_id: `5199900000${idx}@c.us`,
-      wa_id: `5199900000${idx}`,
-      display_name: `Chat User ${idx + 1}`,
-      message_count: 2,
-      new_messages: 2,
-      last_message: {
-        direction: "in",
-        type: "text",
-        text: `Recent message ${idx + 1}`,
-        created_at: "2026-11-27T12:00:00Z",
-      },
-    }))
-
-    vi.mocked(useWahaStatus).mockReturnValue({
-      data: {
-        configured: true,
-        reachable: true,
-        session: "default",
-        status: "SCAN_QR_CODE",
-        exists: true,
-        me: null,
-        error: null,
-      },
+  it("offers restart, disconnect, and delete actions for a connected account", () => {
+    vi.mocked(useWahaChannels).mockReturnValue({
+      data: [channel({ status: "WORKING", me: { pushName: "Main store" } })],
       isLoading: false,
+      isError: false,
       refetch: vi.fn(),
     } as never)
 
-    const { rerender } = render(
-      <MemoryRouter>
-        <WhatsAppWahaPanel />
-      </MemoryRouter>
-    )
-    expect(syncMutate).not.toHaveBeenCalled()
+    render(<WhatsAppWahaPanel />)
+    fireEvent.click(screen.getByRole("button", { name: "Restart session" }))
+    fireEvent.click(screen.getByRole("button", { name: "Disconnect" }))
+    expect(actionMutate).toHaveBeenNthCalledWith(1, {
+      channelId: "account-one",
+      action: "restart",
+    })
+    expect(actionMutate).toHaveBeenNthCalledWith(2, {
+      channelId: "account-one",
+      action: "disconnect",
+    })
 
-    vi.mocked(useWahaStatus).mockReturnValue({
-      data: {
-        configured: true,
-        reachable: true,
-        session: "default",
-        status: "WORKING",
-        exists: true,
-        me: { id: "51999111222@c.us", pushName: "Shop Owner" },
-        error: null,
-      },
-      isLoading: false,
-      refetch: vi.fn(),
-    } as never)
-    vi.mocked(useWahaSyncChats).mockReturnValue(
-      mutationMock({
-        mutate: syncMutate,
-        data: {
-          fetched_chats: 10,
-          synced_messages: 20,
-          chats: sampleChats,
-        },
+    fireEvent.click(screen.getByRole("button", { name: "Delete account" }))
+    expect(screen.getByText("This logs the account out and removes its WAHA session. Existing conversations remain in Chasqui.")).toBeTruthy()
+    fireEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "Delete account",
       })
     )
-
-    rerender(
-      <MemoryRouter>
-        <WhatsAppWahaPanel />
-      </MemoryRouter>
-    )
-
-    expect(syncMutate).toHaveBeenCalledWith(20)
-    expect(screen.getByText("Signed in as Shop Owner")).toBeTruthy()
-    for (let i = 1; i <= 10; i++) {
-      expect(screen.getByText(`Chat User ${i}`)).toBeTruthy()
-    }
+    expect(deleteMutate).toHaveBeenCalledWith("account-one", expect.any(Object))
   })
 })

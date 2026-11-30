@@ -11,6 +11,7 @@ import base64
 import binascii
 import logging
 import re
+import uuid
 
 from pydantic import BaseModel, Field
 
@@ -37,6 +38,7 @@ class SendContact(BaseModel):
     channel: str = "whatsapp-waha"
     external_id: str | None = None
     wa_id: str | None = None
+    channel_instance_id: str | None = None
 
 
 class SendMessage(BaseModel):
@@ -162,8 +164,16 @@ async def send_canonical(waha: WahaClient, request: SendRequest) -> dict:
         )
 
     chat_id = _chat_id(request)
+    selected_waha = waha
+    if request.contact.channel_instance_id:
+        try:
+            selected_waha = waha.for_session(
+                f"chasqui_{uuid.UUID(request.contact.channel_instance_id).hex}"
+            )
+        except ValueError as exc:
+            raise SendError("INVALID_CHANNEL", 422, "Invalid WhatsApp account identifier") from exc
     try:
-        sent = await _dispatch(waha, chat_id, message)
+        sent = await _dispatch(selected_waha, chat_id, message)
     except SendError:
         raise
     except WahaError as exc:

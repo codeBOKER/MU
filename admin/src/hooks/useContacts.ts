@@ -25,9 +25,8 @@ import type {
   PaginationParams,
 } from "@/types/api"
 
-// The open conversation polls (~5s) so operator chat feels live — omakase,
-// no websockets (ADR-004).
-export const INBOX_POLL_MS = 5000
+// Poll quickly enough for inbound WhatsApp events to appear without a refresh.
+export const INBOX_POLL_MS = 1000
 
 export function useContacts(
   params: PaginationParams & { mode?: ConversationMode; channel?: string },

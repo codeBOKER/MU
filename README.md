@@ -11,7 +11,16 @@ An AI chat agent built on the HALA stack.
 
 Configuration lives in each service's `.env` (written by the wizard): the
 LLM provider/model, storage, and notifications are swappable there at any
-time. `docker compose up` brings up Postgres + core + admin for
-collaborators (`--profile gateway` adds all channel gateways).
+time. `docker compose up --build -d` starts Postgres, Core, Admin and the existing
+WhatsApp message adapter. When an admin adds a WAHA account, Core uses Docker
+Engine to pull and start one private, pinned GOWS container automatically.
+The user scans the QR code in Admin; no WAHA dashboard or WAHA configuration
+is needed. Other channel gateways remain available with `--profile gateway`.
 
-Docs: [core](core/README.md) · [admin](admin/README.md) · [WhatsApp](whatsapp/README.md)
+Docker Engine must be running and available to Core. The local Compose setup
+mounts the Docker socket into Core; if the host's Docker socket group is not
+GID 999, set `DOCKER_GID` to its group ID before starting Compose. WAHA
+authentication files persist in the `chasqui-waha-sessions` Docker volume.
+Do not remove that volume when upgrading the project.
+
+Docs: [core](core/README.md) · [admin](admin/README.md) · [WhatsApp Cloud](whatsapp/README.md) · [WAHA adapter](whatsapp-waha/README.md)

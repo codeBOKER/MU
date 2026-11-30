@@ -46,6 +46,16 @@ def test_lid_is_not_treated_as_a_phone_number():
     assert payload["contact"]["metadata"]["waha_chat_id"] == "123456789012345@lid"
 
 
+def test_managed_session_maps_to_its_persisted_channel_id():
+    channel_id = "f5403e91-52ed-4c55-aaba-a0a4d6c08643"
+    managed = event()
+    managed["session"] = f"chasqui_{channel_id.replace('-', '')}"
+
+    payload = normalize_message(managed)
+
+    assert payload["contact"]["channel_instance_id"] == channel_id
+
+
 def test_from_me_is_ignored():
     assert normalize_message(event(**{"fromMe": True})) is None
 

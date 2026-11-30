@@ -1,8 +1,8 @@
 .PHONY: dev migrate makemigrations test install sync eval-routing
 
-# Development server (port from .env PORT, default 8090)
+# Development server (host and port from .env; default 0.0.0.0:8090)
 dev:
-	uv run python -c "import uvicorn; from app.core.config import settings; uvicorn.run('app.main:app', host='0.0.0.0', port=8091, reload=True)"
+	uv run python -c "import uvicorn; from app.core.config import settings; uvicorn.run('app.main:app', host=settings.host, port=settings.port, reload=True)"
 
 # Run migrations
 migrate:

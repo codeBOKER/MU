@@ -34,6 +34,7 @@ def event(**payload):
 class FakeCore:
     def __init__(self, result=None, error: Exception | None = None):
         self.payloads: list[dict] = []
+        self.status_updates: list[dict] = []
         self.result = result or {"messages": [{"type": "text", "text": "**Hola**"}]}
         self.error = error
 
@@ -42,6 +43,9 @@ class FakeCore:
         if self.error:
             raise self.error
         return self.result
+
+    async def notify_status(self, **update):
+        self.status_updates.append(update)
 
 
 class FakeWaha:
@@ -87,6 +91,56 @@ async def test_process_forwards_and_renders_reply():
     assert status == "ok"
     assert core.payloads[0]["contact"]["external_id"] == "51999888777@c.us"
     assert waha.texts == [("51999888777@c.us", "*Hola*")]
+
+
+async def test_managed_account_event_routes_instance_id_into_canonical_ingest():
+    core = FakeCore(result={"messages": []})
+    waha = FakeWaha()
+    dedup = DedupStore("", ttl_seconds=3600)
+    channel_id = "f5403e91-52ed-4c55-aaba-a0a4d6c08643"
+    managed = event()
+    managed["session"] = f"chasqui_{channel_id.replace('-', '')}"
+    raw = json.dumps(managed).encode()
+
+    assert await process_event(managed, raw, core=core, waha=waha, dedup=dedup) == "ok"
+    assert core.payloads[0]["contact"]["channel_instance_id"] == channel_id
+
+
+async def test_failed_message_ack_uses_core_delivery_status_pipeline():
+    core = FakeCore()
+    dedup = DedupStore("", ttl_seconds=3600)
+    ack = {
+        "id": "evt_ACK",
+        "event": "message.ack",
+        "session": "chasqui_one",
+        "payload": {
+            "id": "true_51999888777@c.us_ABC",
+            "fromMe": True,
+            "ack": -1,
+            "ackName": "ERROR",
+            "_data": {"error": "temporary send failure"},
+        },
+    }
+    raw = json.dumps(ack, separators=(",", ":")).encode()
+
+    assert (
+        await process_event(
+            ack,
+            raw,
+            core=core,
+            waha=FakeWaha(),
+            dedup=dedup,
+        )
+        == "status"
+    )
+    assert core.status_updates == [
+        {
+            "message_id": "true_51999888777@c.us_ABC",
+            "status": "failed",
+            "code": "WAHA_ACK_ERROR",
+            "detail": "temporary send failure",
+        }
+    ]
 
 
 async def test_duplicate_delivery_does_not_ingest_twice():

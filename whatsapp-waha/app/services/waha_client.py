@@ -1,6 +1,7 @@
 """Thin WAHA HTTP client — the only place that knows WAHA's REST shapes."""
 
 import base64
+import copy
 import logging
 from urllib.parse import quote, urljoin
 
@@ -41,6 +42,12 @@ class WahaClient:
             timeout=timeout,
         )
         self.media_timeout = media_timeout
+
+    def for_session(self, session: str) -> "WahaClient":
+        """Return a session-scoped view that shares this client's HTTP pool."""
+        scoped = copy.copy(self)
+        scoped.session = session
+        return scoped
 
     async def close(self) -> None:
         await self.client.aclose()

@@ -15,6 +15,7 @@ class ContactPayload(BaseModel):
     """Who sent the message. `external_id` is the BSUID on WhatsApp (§10)."""
 
     external_id: str = Field(min_length=1, max_length=255)
+    channel_instance_id: uuid.UUID | None = None
     wa_id: str | None = None  # optional, may be null under BSUID
     display_name: str | None = None
     metadata: dict = Field(default_factory=dict)

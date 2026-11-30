@@ -26,5 +26,30 @@ class CoreClient:
             logger.error("core /ingest error: %s", exc)
             return None
 
+    async def waha_runtime(self) -> dict:
+        """Fetch Core-managed WAHA credentials over the internal network."""
+        response = await self.client.get("/internal/waha/runtime", headers=self.headers)
+        response.raise_for_status()
+        data = response.json()
+        if not isinstance(data, dict):
+            raise RuntimeError("Core returned an invalid WAHA runtime configuration")
+        return data
+
+    async def notify_status(
+        self, message_id: str, status: str, code: str | None, detail: str | None
+    ) -> None:
+        """Forward a WAHA delivery failure through Core's existing status seam."""
+        response = await self.client.post(
+            "/channel/status",
+            json={
+                "message_id": message_id,
+                "status": status,
+                "code": code,
+                "detail": detail,
+            },
+            headers=self.headers,
+        )
+        response.raise_for_status()
+
     async def close(self) -> None:
         await self.client.aclose()

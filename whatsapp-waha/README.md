@@ -29,45 +29,41 @@ Outbound (`POST /send`, ADR-004), the subset the canonical contract and WAHA bot
 
 WAHA direct chats use different identifier families: `123@c.us`, opaque `456@lid`, and sometimes `@s.whatsapp.net`. They are **not interchangeable**. This gateway stores the original WAHA chat id as the canonical `contact.external_id`, keeps it in `contact.metadata.waha_chat_id`, and only fills `wa_id` when the original id is genuinely phone-addressed (`@c.us` / `@s.whatsapp.net`). `@lid` contacts therefore have `wa_id = null`. Outbound addressing prefers `external_id`, so replies go back to the same chat WAHA delivered.
 
-## Run WAHA + gateway with Docker Compose
+## Core-managed WAHA runtime
 
-From the repository root:
-
-```bash
-cp whatsapp-waha/.env.example whatsapp-waha/.env  # set WAHA_API_KEY, HMAC, CORE_URL
-docker compose --env-file whatsapp-waha/.env --profile whatsapp-waha up --build -d
-```
-
-`--env-file whatsapp-waha/.env` supplies Compose interpolation values used by
-the WAHA container; it does not load that file into every service. The core
-container separately loads `core/.env`, the gateway loads
-`whatsapp-waha/.env`, and the admin image reads `admin/.env` while building.
-Compose overrides local-only settings such as the core's database host with
-Docker service names. Keep `INTERNAL_API_KEY` the same in `core/.env` and
-`whatsapp-waha/.env`. Set the dashboard username/password in
-`whatsapp-waha/.env` before starting.
-
-The compose Postgres is exposed on host port **5433** to avoid clashing with a
-local Postgres. If a local `make dev` core already occupies 8090, run compose
-with `CORE_HOST_PORT=8091`, update `VITE_API_BASE_URL` in `admin/.env` to
-`http://localhost:8091`, rebuild, and open the admin at <http://localhost:3000>.
-
-This starts:
-
-- WAHA (pinned GOWS image) at <http://localhost:3001>, sessions persisted in `wahasessions`
-- the gateway at <http://localhost:8003>
-- core, Postgres and media storage
-
-The gateway automatically creates/starts the configured session and registers its webhook when `WAHA_WEBHOOK_URL` is reachable from the WAHA container. Then open the WAHA dashboard (`http://localhost:3001/dashboard`) or call the QR endpoint and scan:
+The root Compose setup starts this existing message adapter alongside Core and
+Admin. Core creates and manages WAHA itself when an admin adds an account:
+it pulls the pinned GOWS image, generates the private API and webhook keys,
+configures each session webhook, and stores authentication files in the
+`chasqui-waha-sessions` Docker volume. The WAHA API and dashboard are not
+published to the host.
 
 ```bash
-curl -H "X-Api-Key: $WAHA_API_KEY" \
-  "http://localhost:3001/api/default/auth/qr?format=image" --output qr.png
+docker compose up --build -d
 ```
 
-Once the session is `WORKING`, messages to the linked number flow through the core agent. If you change `WAHA_API_KEY` or the HMAC key after the session exists, update/delete the session (the adapter deliberately does **not** recreate existing sessions — that would force a re-pair).
+Core verifies WAHA's signed callbacks, then forwards message events here over
+the private service network. This adapter still normalizes WAHA events,
+downloads media, deduplicates retries and sends canonical messages to `/ingest`.
+It fetches the active WAHA API address/key from Core over the internal API for
+managed sessions, so those values are never copied into this service's `.env`
+or sent to the browser. Failed GOWS `message.ack` events use Core's existing
+delivery-status endpoint so the conversation view can show failed sends.
 
-## Run the gateway alone
+Open Admin → Channels → WhatsApp via WAHA and choose **+ Add WhatsApp Account**.
+Core creates a separate persistent WAHA session for each account. Scan the QR
+code in WhatsApp under Linked Devices. The account's stable channel ID is
+attached to inbound and outbound conversations so the same chat ID on two
+accounts stays independent.
+
+The root Compose setup requires Docker Engine access for Core. It mounts the
+Docker socket into Core and starts this adapter automatically. For deployments
+outside Compose, run this gateway as the existing channel service and set its
+`CORE_URL` and shared `INTERNAL_API_KEY`; Core's `WAHA_WEBHOOK_URL` must resolve
+from the WAHA container. No WAHA-specific environment file or dashboard
+configuration is needed for managed sessions.
+
+## Run the gateway alone for an existing WAHA deployment
 
 ```bash
 cp .env.example .env   # WAHA URL/key, CORE_URL, HMAC key
@@ -76,7 +72,10 @@ make dev               # :8003
 make test
 ```
 
-Point WAHA's session webhook at `http://<gateway>:8003/webhook` with events `message,session.status`, or set `WAHA_WEBHOOK_URL` and let the gateway create the session.
+For legacy/manual sessions, point WAHA's webhook at
+`http://<gateway>:8003/webhook` with events `message,session.status`. Managed
+sessions instead post to Core's signed `/webhooks/waha` endpoint and are
+forwarded internally here.
 
 Core wiring (one env var, no core code changes):
 
@@ -88,7 +87,8 @@ INTERNAL_API_KEY=the-same-shared-secret-as-the-gateway
 
 ## Security
 
-- Every WAHA API call uses `X-Api-Key` from `WAHA_API_KEY`.
+- Every managed-session WAHA API call uses the generated `X-Api-Key` obtained
+  from Core over the internal API. Legacy sessions use `WAHA_API_KEY`.
 - WAHA webhooks are verified with `X-Webhook-Hmac` (SHA-512 over the raw body) when `WAHA_WEBHOOK_HMAC_KEY` is set. Empty key = open webhook, for local development only.
 - `/send` uses the core's `INTERNAL_API_KEY` (same shared secret as `/ingest`).
 - WAHA webhook retries are deduplicated by event/message id in a small SQLite store (`WAHA_DEDUP_DB_PATH`). The claim is written before processing and released on failure, so retries can reprocess a genuinely failed delivery but not a successful one. SQLite (rather than an in-process cache) is required because gunicorn runs multiple workers.

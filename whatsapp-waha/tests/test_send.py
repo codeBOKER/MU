@@ -18,6 +18,7 @@ def request(
     text="hola",
     media_url=None,
     filename=None,
+    channel_instance_id=None,
 ) -> SendRequest:
     return SendRequest.model_validate(
         {
@@ -25,6 +26,7 @@ def request(
                 "channel": "whatsapp-waha",
                 "external_id": external_id,
                 "wa_id": wa_id,
+                "channel_instance_id": channel_instance_id,
             },
             "message": {
                 "type": mtype,
@@ -37,9 +39,15 @@ def request(
 
 
 class FakeWaha:
-    def __init__(self, error: Exception | None = None):
+    def __init__(self, error: Exception | None = None, session: str | None = None):
         self.error = error
         self.calls: list[dict] = []
+        self.session = session
+
+    def for_session(self, session: str):
+        scoped = FakeWaha(self.error, session)
+        scoped.calls = self.calls
+        return scoped
 
     def _record(self, method: str, kwargs: dict):
         self.calls.append({"method": method, **kwargs})
@@ -48,7 +56,10 @@ class FakeWaha:
         return {"id": "wamid.SENT1"}
 
     async def send_text(self, chat_id, text):
-        return self._record("send_text", {"chat_id": chat_id, "text": text})
+        payload = {"chat_id": chat_id, "text": text}
+        if self.session:
+            payload["session"] = self.session
+        return self._record("send_text", payload)
 
     async def send_image(self, chat_id, **kwargs):
         return self._record("send_image", {"chat_id": chat_id, **kwargs})
@@ -84,6 +95,18 @@ async def test_lid_chat_id_is_preserved_not_rewritten_to_phone():
     )
 
     assert waha.calls[0]["chat_id"] == "123456789012345@lid"
+
+
+async def test_account_specific_send_uses_its_independent_waha_session():
+    waha = FakeWaha()
+    account_id = "f5403e91-52ed-4c55-aaba-a0a4d6c08643"
+
+    await send_canonical(
+        waha,
+        request(channel_instance_id=account_id),
+    )
+
+    assert waha.calls[0]["session"] == f"chasqui_{account_id.replace('-', '')}"
 
 
 async def test_wa_id_fallback_is_converted_to_c_us():

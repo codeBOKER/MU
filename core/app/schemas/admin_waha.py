@@ -18,8 +18,28 @@ class WahaStatusResponse(BaseModel):
 
 class WahaQrResponse(BaseModel):
     session: str
+    channel_id: uuid.UUID | None = None
     qr_data_uri: str
     mimetype: str = "image/png"
+
+
+class WahaChannelCreate(BaseModel):
+    display_name: str | None = None
+    request_id: uuid.UUID
+
+
+class WahaChannelResponse(BaseModel):
+    id: uuid.UUID
+    session_id: str
+    display_name: str
+    status: str
+    exists: bool = True
+    me: dict | None = None
+    phone_number: str | None = None
+    last_connected_at: datetime | None = None
+    last_error: str | None = None
+    created_at: datetime
+    updated_at: datetime
 
 
 class WahaSyncedMessagePreview(BaseModel):
