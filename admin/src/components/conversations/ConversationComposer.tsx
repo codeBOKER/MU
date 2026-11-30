@@ -42,7 +42,7 @@ function reencodeToJpeg(dataUri: string): Promise<string> {
       canvas.height = img.naturalHeight
       const ctx = canvas.getContext("2d")
       if (!ctx) return reject(new Error("no canvas 2d context"))
-      ctx.fillStyle = "#ffffff"
+      ctx.fillStyle = "#eef2f6"
       ctx.fillRect(0, 0, canvas.width, canvas.height)
       ctx.drawImage(img, 0, 0)
       resolve(canvas.toDataURL("image/jpeg", 0.9))

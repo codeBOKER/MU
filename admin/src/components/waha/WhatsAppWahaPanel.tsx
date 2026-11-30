@@ -299,7 +299,7 @@ export function WhatsAppWahaPanel() {
             {needsQr && (
               <div className="flex flex-col items-center gap-6 rounded-lg border border-border bg-muted/30 p-5 md:flex-row md:items-start">
                 <div className="flex flex-col items-center gap-2">
-                  <div className="flex size-60 items-center justify-center rounded-lg border border-border bg-white p-3">
+                  <div className="flex size-60 items-center justify-center rounded-lg border border-border bg-card p-3">
                     {qrLoading ? (
                       <Loader2 className="size-8 animate-spin text-muted-foreground" aria-hidden="true" />
                     ) : qrError || !qr?.qr_data_uri ? (

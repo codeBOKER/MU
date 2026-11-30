@@ -30,7 +30,7 @@ export function ConversationEmptyState() {
           <span>{t("conversations.realtimeSync")}</span>
         </span>
         <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 shadow-2xs">
-          <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+          <ShieldCheck className="h-3.5 w-3.5 text-success" />
           <span>{t("conversations.windowTracking")}</span>
         </span>
       </div>

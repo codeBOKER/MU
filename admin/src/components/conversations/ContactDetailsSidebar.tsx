@@ -141,7 +141,7 @@ export function ContactDetailsSidebar({
                 title={t("conversations.copied")}
               >
                 {copiedKey === "email" ? (
-                  <Check className="h-3.5 w-3.5 text-emerald-600" />
+                  <Check className="h-3.5 w-3.5 text-success" />
                 ) : (
                   <Copy className="h-3.5 w-3.5" />
                 )}
@@ -163,7 +163,7 @@ export function ContactDetailsSidebar({
                 title={t("conversations.copied")}
               >
                 {copiedKey === "phone" ? (
-                  <Check className="h-3.5 w-3.5 text-emerald-600" />
+                  <Check className="h-3.5 w-3.5 text-success" />
                 ) : (
                   <Copy className="h-3.5 w-3.5" />
                 )}
@@ -291,7 +291,7 @@ export function ContactDetailsSidebar({
                       className="flex w-full items-center justify-between rounded-lg border border-border bg-background p-2 text-start transition-colors hover:bg-muted/50 shadow-2xs"
                     >
                       <div className="flex items-center gap-2">
-                        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 text-[10px] font-bold">
+                        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-success/15 text-success text-[10px] font-bold">
                           {isHuman ? "H" : "T"}
                         </span>
                         <Wrench className="h-3.5 w-3.5 text-muted-foreground" />

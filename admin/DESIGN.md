@@ -7,41 +7,39 @@
 ## Identity
 
 The HALA mark depicts an Inca relay messenger running with a
-letter, hair streaming into a chat bubble. Flat, geometric, warm. The UI
-follows the same posture: **~90% warm neutrals, amber as the single
-accent**, charcoal as ink. Calm chrome, vivid signal.
+letter, hair streaming into a chat bubble. The UI follows the same
+posture: **slate neutrals, blue as the primary, sage teal as the secondary,
+and lavender as a small-detail highlight**. Calm chrome, clear signal.
 
 ## Brand palette (canonical)
 
 | Name | Hex | Role |
 |---|---|---|
-| Amber | `#EA9B27` | THE accent: primary actions (dark mode), active nav, focus rings, brand moments |
-| Terracotta | `#C94B22` | Destructive / urgent-attention (it IS `--destructive`) |
-| Cream | `#EFDEC4` | Light-surface family root; wordmark on dark |
-| Charcoal | `#1C1917` | Ink, dark canvas, sidebar chrome |
+| Primary | `#6C8EBF` | Primary actions, brand, key interactive states |
+| Secondary | `#7FB7B0` | Secondary surfaces and paired actions |
+| Highlight | `#B4A7D6` | Icons and small success/detail highlights |
+| Dark neutral | `#2F3E4E` | Text and dark backgrounds |
+| Light neutral | `#EEF2F6` | Page background and breathing room |
 
 ## UI tokens (derived — see `src/index.css` for the full set)
 
-**Light mode**: warm paper canvas `#F8F5EE`, white cards, charcoal ink
-`#221C16`, warm-gray muted `#786A58`, cream-tinted secondary/accent
-surfaces, **primary buttons are charcoal** (with warm-white text) — amber
-is reserved for focus rings, active states and brand moments.
+**Light mode**: light-neutral canvas `#EEF2F6`, white cards, dark-neutral ink
+`#2F3E4E`, muted slate text, blue primary surfaces, sage-teal secondary
+surfaces, and lavender highlights for small icons and detail states.
 
-**Dark mode**: charcoal canvas `#1C1917` (the mark's own canvas), warm
-dark cards `#262019`, **primary buttons are amber** with charcoal text.
+**Dark mode**: dark-neutral canvas `#2F3E4E`, slightly lighter slate cards,
+light-neutral text, blue primary surfaces, sage-teal secondary surfaces, and lavender focus
+details.
 
-**Sidebar (both modes)**: charcoal chrome with amber active state — the
-lockup SVG blends seamlessly (same canvas color).
+**Sidebar (both modes)**: dark-neutral chrome with blue or sage-teal active states.
 
 ### Hard rules
 
-- **Amber is never body/text color on light surfaces** — it fails WCAG
-  contrast. Use it as a fill with dark text on top; darken it if a link
-  color is ever needed.
-- **Terracotta = destructive.** Don't use it as a decorative accent; the
-  panel's danger semantics depend on it staying meaningful.
-- **One accent.** Don't introduce new accent hues; reach for neutrals
-  first, amber second, nothing third.
+- **Primary blue `#6C8EBF`** is the default interactive/action color.
+- **Secondary sage teal `#7FB7B0`** supports secondary surfaces and actions.
+- **Lavender `#B4A7D6`** is for small icons, detail highlights, and focus.
+- **Dark neutral `#2F3E4E`** provides text and dark surfaces.
+- **Light neutral `#EEF2F6`** provides the primary background and breathing room.
 - **Chat bubbles are conventions, not brand**: the conversation timeline
   keeps messaging-app visual language (outgoing vs incoming neutrals) so
   operators feel at home.
@@ -62,26 +60,24 @@ Scale: Tailwind defaults; headings `font-semibold`, body `text-sm`/`text-base`.
 
 - shadcn/ui primitives, themed exclusively through the tokens — a restyle
   is a token swap, never a component edit (proven: the Sentry-violet →
-  HALA-amber migration was one `index.css` diff).
+  HALA palette migration was one `index.css` diff).
 - Radius: `--radius: 0.625rem` (cards `rounded-lg`, pills `rounded-full`).
 - Depth: borders over shadows on dark; subtle shadows allowed on light
   (`shadow-xl` for floating panels like the emoji picker).
-- Buttons: default = `primary` (charcoal light / amber dark); destructive
+- Buttons: default = `primary` (blue); destructive
   variant for irreversible actions; ghost for toolbars.
-- Focus: amber ring (`--ring`) — keyboard navigation must always be
+- Focus: lavender ring (`--ring`) — keyboard navigation must always be
   visible.
 
 ## Assets in this repo
 
 | File | Use |
 |---|---|
-| `public/favicon.svg` | The icon (charcoal square + runner) |
-| `public/hala-icon.svg` | Login card mark (64px, `rounded-2xl`) |
 | `public/hala-logo.svg` | Sidebar lockup (36px tall, blends with the sidebar) |
 
 ## Don't
 
 - Hardcode hex values in components (tokens only).
-- Use amber for long text or icons-on-light without a fill behind it.
+- Use sage teal and lavender for small details or filled icon treatments; avoid them for long body text on light surfaces.
 - Add a second accent color, gradients, or glassmorphism.
 - Restyle shadcn components inline — extend via tokens or a variant.

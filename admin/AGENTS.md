@@ -4,7 +4,7 @@ The **operator panel** for HALA: edit prompts, manage the FAQ knowledge base, to
 
 ## ⚠️ Design
 
-**Read [`DESIGN.md`](./DESIGN.md) (repo root) BEFORE writing any UI.** It is the design sheet (HALA brand tokens: warm neutrals + single amber accent `#EA9B27`, terracotta `#C94B22` = destructive, charcoal `#1C1917` chrome; Rubik / Monaco). Match its colors, typography, and component style — colors ONLY via the CSS tokens in `src/index.css`.
+**Read [`DESIGN.md`](./DESIGN.md) (repo root) BEFORE writing any UI.** It is the design sheet (HALA brand palette: primary blue `#6C8EBF`, secondary sage teal `#7FB7B0`, lavender highlight `#B4A7D6`, dark neutral `#2F3E4E`, light neutral `#EEF2F6`; Rubik / Monaco). Match its colors, typography, and component style — colors ONLY via the CSS tokens in `src/index.css`.
 
 ## Stack
 

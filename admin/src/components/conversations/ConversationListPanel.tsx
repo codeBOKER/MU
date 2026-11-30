@@ -378,7 +378,7 @@ export function ConversationListPanel({
                     </div>
 
                     {contact.mode === "human" && (
-                      <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-500 px-1 text-[10px] font-bold text-white shrink-0">
+                      <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-success px-1 text-[10px] font-bold text-brand-foreground shrink-0">
                         1
                       </span>
                     )}

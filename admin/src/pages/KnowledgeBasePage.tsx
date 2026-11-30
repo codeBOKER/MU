@@ -111,7 +111,7 @@ function Dropzone({
       }}
       className={cn(
         "flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-border bg-card px-6 py-10 text-center transition-colors",
-        // Amber (the ring token) is the one accent — border/ring only, never text
+        // Lavender (the ring token) is the highlight — border/ring only, never text
         "hover:border-ring/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
         dragging && "border-ring bg-ring/5 ring-2 ring-ring/40",
         disabled && "cursor-not-allowed opacity-60"
