@@ -90,6 +90,70 @@ export interface FaqSearchHit {
   similarity: number
 }
 
+// --- WhatsApp FAQ extraction (/admin/modules/faq/extraction) ---
+export type FaqExtractionLanguage = "source" | "en" | "es" | "ar"
+export type FaqExtractionStatus = "pending" | "processing" | "completed" | "failed"
+export type FaqExtractionSuggestionStatus = "pending" | "approved" | "dismissed"
+
+export interface FaqExtractionConversation {
+  id: string
+  display_name: string | null
+  wa_id: string | null
+  message_count: number
+  last_message_at: string
+}
+
+export interface FaqExtractionConversationPage {
+  items: FaqExtractionConversation[]
+  total: number
+}
+
+export interface FaqExtractionJob {
+  id: string
+  channel_instance_id: string
+  target_language: FaqExtractionLanguage
+  status: FaqExtractionStatus
+  total_conversations: number
+  processed_conversations: number
+  total_messages: number
+  processed_messages: number
+  suggestion_count: number
+  pending_suggestions: number
+  error_detail: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface FaqExtractionSuggestion {
+  id: string
+  job_id: string
+  conversation_id: string
+  category: string
+  generated_question: string
+  generated_answer: string
+  edited_question: string | null
+  edited_answer: string | null
+  source_message_ids: string[]
+  source_messages: FaqExtractionSourceMessage[]
+  status: FaqExtractionSuggestionStatus
+  faq_entry_id: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface FaqExtractionSourceMessage {
+  message_id: string
+  direction: "in" | "out"
+  text: string
+  created_at: string
+}
+
+export interface FaqExtractionStartPayload {
+  channel_instance_id: string
+  conversation_ids: string[]
+  target_language: FaqExtractionLanguage
+}
+
 // --- Knowledge module (/admin/modules/knowledge) ---
 export type KnowledgeDocumentStatus = "pending" | "processing" | "ready" | "error"
 

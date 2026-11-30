@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
-import { Pencil, Plus, RefreshCw, Search, Trash2 } from "lucide-react"
+import { Pencil, Plus, RefreshCw, Search, Sparkles, Trash2 } from "lucide-react"
 import {
   useCreateFaqEntry,
   useDeleteFaqEntry,
@@ -10,6 +10,7 @@ import {
   useReembedAll,
   useUpdateFaqEntry,
 } from "@/hooks/useFaq"
+import { useLatestFaqExtraction } from "@/hooks/useFaqExtraction"
 import type { FaqEntry } from "@/types/api"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -34,6 +35,7 @@ import {
 import { Textarea } from "@/components/ui/textarea"
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog"
 import { StatusBadge } from "@/components/shared/StatusBadge"
+import { WhatsAppExtractionDialog } from "@/components/faq/WhatsAppExtractionDialog"
 
 interface EntryFormState {
   question: string
@@ -234,14 +236,28 @@ export function FaqPage() {
   const { data: entries, isLoading } = useFaqEntries()
   const deleteEntry = useDeleteFaqEntry()
   const reembedAll = useReembedAll()
+  const { data: latestExtraction } = useLatestFaqExtraction()
 
   const [dialogOpen, setDialogOpen] = useState(false)
+  const [extractionOpen, setExtractionOpen] = useState(false)
+  const [extractionJobId, setExtractionJobId] = useState<string | null>(null)
   const [editing, setEditing] = useState<FaqEntry | null>(null)
   const [deleting, setDeleting] = useState<FaqEntry | null>(null)
 
   const openCreate = () => {
     setEditing(null)
     setDialogOpen(true)
+  }
+
+  const openNewExtraction = () => {
+    setExtractionJobId(null)
+    setExtractionOpen(true)
+  }
+
+  const openLatestExtraction = () => {
+    if (!latestExtraction) return
+    setExtractionJobId(latestExtraction.id)
+    setExtractionOpen(true)
   }
 
   const openEdit = (entry: FaqEntry) => {
@@ -277,7 +293,11 @@ export function FaqPage() {
           <h1 className="text-2xl font-semibold">{t("faq.title")}</h1>
           <p className="text-muted-foreground">{t("faq.subtitle")}</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" onClick={openNewExtraction}>
+            <Sparkles className="me-2 h-4 w-4" />
+            {t("faq.extraction.button")}
+          </Button>
           <Button
             variant="outline"
             onClick={handleReembed}
@@ -294,6 +314,26 @@ export function FaqPage() {
           </Button>
         </div>
       </div>
+
+      {latestExtraction && (
+        <Card>
+          <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle className="text-base">{t("faq.extraction.latestTitle")}</CardTitle>
+              <CardDescription>
+                {t(`faq.extraction.status.${latestExtraction.status}`)} · {t("faq.extraction.latestProgress", {
+                  processed: latestExtraction.processed_conversations,
+                  total: latestExtraction.total_conversations,
+                  pending: latestExtraction.pending_suggestions,
+                })}
+              </CardDescription>
+            </div>
+            <Button variant="outline" onClick={openLatestExtraction}>
+              {t("faq.extraction.openLatest")}
+            </Button>
+          </CardHeader>
+        </Card>
+      )}
 
       <Card>
         <CardContent className="pt-6">
@@ -367,6 +407,13 @@ export function FaqPage() {
       <SearchPreview />
 
       <EntryDialog open={dialogOpen} onOpenChange={setDialogOpen} editing={editing} />
+
+      <WhatsAppExtractionDialog
+        open={extractionOpen}
+        onOpenChange={setExtractionOpen}
+        initialJobId={extractionJobId}
+        onJobStarted={setExtractionJobId}
+      />
 
       <ConfirmDialog
         open={deleting !== null}

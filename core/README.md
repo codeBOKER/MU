@@ -144,7 +144,12 @@ understands.
 
 Shipped examples: **`faq`** — the full-contract reference: Q&A knowledge
 base with pgvector RAG (embed-on-save, threshold retrieval, honest miss),
-admin CRUD + re-embed at `/admin/modules/faq/*`; **`handoff`** — human
+admin CRUD + re-embed at `/admin/modules/faq/*`; its WhatsApp extraction flow
+reads selected account conversations from HALA's own message tables, runs in
+the core process with the configured chat model, and stores editable,
+source-linked suggestions with chronological batch checkpoints before accepted
+entries are embedded into FAQ-RAG;
+**`handoff`** — human
 handoff (flips the conversation to human mode + optional webhook/email
 notification) and lead capture into a module-owned `leads` table with
 operator-configurable required/extra fields; **`memory`** (silent fact
@@ -184,6 +189,10 @@ JWT-protected endpoints backing the [admin panel](../admin/README.md)
   message's stored media; the panel feeds it to `<img>`/`<audio>`.
 - `GET /admin/modules/faq/search?q=` — retrieval preview with similarity
   scores (module-contributed, like the rest of `/admin/modules/faq/*`).
+- `/admin/modules/faq/extraction/*` — list conversations for a selected WAHA
+  account, start and poll an extraction job, inspect source-linked suggestions,
+  edit them, then approve into FAQ-RAG or dismiss. Jobs use the core's configured
+  chat model; accepted entries use the existing FAQ embedding provider.
 - `/admin/waha/channels` — create/list WAHA accounts; channel-specific
   `/{id}`, `/status`, `/qr`, `/restart`, `/disconnect`, `/stop` and DELETE
   routes manage one session per account. `/webhooks/waha` validates WAHA's

@@ -86,6 +86,19 @@ async def lifespan(app: FastAPI):
 
     waha_restore_task = asyncio.create_task(restore_waha())
 
+    # FAQ WhatsApp extraction is core background work. Resume unfinished jobs
+    # from their completed batch checkpoints after an ordinary process restart.
+    extraction_tasks: set[asyncio.Task] = set()
+    try:
+        from app.modules.faq.extraction import interrupted_job_ids, process_job
+
+        for job_id in await interrupted_job_ids():
+            task = asyncio.create_task(process_job(job_id))
+            extraction_tasks.add(task)
+            task.add_done_callback(extraction_tasks.discard)
+    except Exception:
+        logger.exception("Could not resume pending FAQ extraction jobs")
+
     yield
 
     if worker_task is not None:
@@ -96,6 +109,10 @@ async def lifespan(app: FastAPI):
         await waha_restore_task
     except asyncio.CancelledError:
         pass
+    for task in extraction_tasks:
+        task.cancel()
+    if extraction_tasks:
+        await asyncio.gather(*extraction_tasks, return_exceptions=True)
     await close_db()
 
 

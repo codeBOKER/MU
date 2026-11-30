@@ -14,7 +14,7 @@ React 19 · TypeScript · Vite · TanStack Query · Tailwind CSS · shadcn/ui ·
 |---|---|
 | `/` | Dashboard — section overview + "waiting for a human" counter |
 | `/prompt` | Edit the agent's system prompt (`agent_config`) — takes effect next turn, no redeploy |
-| `/faq` | FAQ knowledge base: CRUD, re-embed all, retrieval preview with similarity scores |
+| `/faq` | FAQ knowledge base: CRUD, WhatsApp conversation extraction with account and output-language selection, editable suggestions with source IDs, re-embed all, and retrieval preview |
 | `/knowledge` | Document knowledge base: drag & drop upload (pdf, docx, txt, md, html), live processing states, reprocess, retrieval preview |
 | `/tools` | Tool registry: per-tool enable switches + module settings **auto-rendered from each module's `config_schema()`** JSON Schema (`SchemaForm`) |
 | `/conversations` | Contacts → chat timeline (inline images / playable audio via presigned URLs when the core has storage configured) + per-contact memories. **Human-handoff inbox** (ADR-004): 🚨 badge + "needs human" filter, "Take over"/"Resume bot", a composer that sends through the channel (polling ~5s) and surfaces WhatsApp's 24h window (countdown / disabled when closed) |
@@ -45,8 +45,8 @@ instead of the backend — nothing is fetched from `/admin/contacts`.
 
 ## i18n
 
-The UI is fully bilingual (es/en) via `react-i18next` with JSON locales
-(`src/locales/{en,es}.json`).
+The UI is localized in English, Spanish, and Arabic via `react-i18next` with
+JSON locales (`src/locales/{en,es,ar}.json`).
 
 - **HARD RULE: no hardcoded UI strings** — every user-visible literal goes
   through `t()`. A vitest guard enforces key parity between locales.

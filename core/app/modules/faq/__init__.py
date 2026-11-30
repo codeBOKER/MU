@@ -17,7 +17,12 @@ from app.modules import registry
 from app.services import agent_config_service
 from app.services.agent_context import TurnContext
 
-from app.modules.faq.models import FaqEntry  # noqa: F401 — lands the table in metadata
+from app.modules.faq.models import (  # noqa: F401 — lands module tables in metadata
+    FaqExtractionBatch,
+    FaqEntry,
+    FaqExtractionJob,
+    FaqExtractionSuggestion,
+)
 from app.modules.faq import service
 
 logger = logging.getLogger(__name__)
@@ -181,7 +186,7 @@ class FaqModule:
         )
 
     def register_models(self):
-        return [FaqEntry]
+        return [FaqEntry, FaqExtractionJob, FaqExtractionSuggestion, FaqExtractionBatch]
 
     def register_admin_routes(self, router):
         from app.modules.faq.admin import register
