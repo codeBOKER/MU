@@ -9,9 +9,11 @@ An AI chat agent built on the HALA stack.
 | `whatsapp-waha/` | Self-hosted WhatsApp channel gateway (WAHA/GOWS) | `make dev` (:8003) |
 | `admin/` | Operator panel (React + Vite) | `npm run dev` (:5191) |
 
-Configuration lives in each service's `.env` (written by the wizard): the
-LLM provider/model, storage, and notifications are swappable there at any
-time. `docker compose up --build -d` starts Postgres, Core, Admin and the existing
+Configuration lives in each service's `.env`; Core's provider profiles live in
+`core/llm_providers.json`. Before the first Compose run, copy
+`core/llm_providers.example.json` to that filename and add provider credentials.
+Core uses LiteLLM to retry and fail over across provider models.
+`docker compose up --build -d` starts Postgres, Core, Admin and the existing
 WhatsApp message adapter. When an admin adds a WAHA account, Core uses Docker
 Engine to pull and start one private, pinned GOWS container automatically.
 The user scans the QR code in Admin; no WAHA dashboard or WAHA configuration

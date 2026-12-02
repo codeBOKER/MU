@@ -1,0 +1,52 @@
+{
+  "defaults": {
+    "temperature": 0.7,
+    "retries": 0,
+    "allowed_fails": 1,
+    "cooldown_seconds": 5,
+    "drop_params": true,
+    "voice_max_tokens": 256
+  },
+  "providers": [
+    {
+      "name": "gemini-primary",
+      "provider": "gemini",
+      "api_key": "REPLACE_WITH_GEMINI_API_KEY",
+      "models": [
+        "gemini-2.5-flash"
+      ],
+      "voice_models": [
+        "gemini-2.5-flash"
+      ]
+    },
+    {
+      "name": "groq-primary",
+      "provider": "groq",
+      "api_key": "REPLACE_WITH_GROQ_API_KEY",
+      "models": [
+        "llama-3.3-70b-versatile"
+      ],
+      "voice_models": []
+    },
+    {
+      "name": "openrouter-primary",
+      "provider": "openrouter",
+      "api_key": "REPLACE_WITH_OPENROUTER_API_KEY",
+      "models": [
+        "vendor/model"
+      ],
+      "voice_models": []
+    },
+    {
+      "name": "gemini-backup-account",
+      "provider": "gemini",
+      "api_key_env": "GEMINI_BACKUP_API_KEY",
+      "models": [
+        "gemini-2.5-flash"
+      ],
+      "voice_models": [
+        "gemini-2.5-flash"
+      ]
+    }
+  ]
+}

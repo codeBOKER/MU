@@ -28,18 +28,25 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 30
     refresh_token_expire_days: int = 7
 
-    # LLM — provider/model are swappable via LangChain's init_chat_model()
-    # (see app/core/llm.py). Examples: google + gemini-2.5-flash (stable,
-    # multimodal), google + gemini-3-flash-preview, anthropic + claude-*,
-    # ollama + llama3.3, openrouter + <vendor/model>.
+    # LLM provider profiles live in a separate JSON file. If it is absent,
+    # the original single-provider settings below remain the fallback.
+    llm_config_file: str = "llm_providers.json"
+    # Same-model retries before LiteLLM moves to the next pool entry when
+    # using the legacy single-provider configuration.
+    llm_router_retries: int = 0
+
+    # Backward-compatible single-model configuration used when the JSON file
+    # is missing.
     llm_provider: str = "google"  # "google" | "anthropic" | "openai" | "openrouter" | "ollama"
     llm_model: str = "gemini-2.5-flash"
     llm_temperature: float = 0.7
     google_api_key: str | None = None
+    gemini_api_key: str | None = None
     anthropic_api_key: str | None = None
     openai_api_key: str | None = None
     openai_base_url: str | None = None  # any OpenAI-compatible server
     openrouter_api_key: str | None = None
+    groq_api_key: str | None = None
     ollama_base_url: str | None = None  # default http://localhost:11434
 
     # Conversation history window fed to the agent each turn

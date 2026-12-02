@@ -25,6 +25,7 @@ env:
     POSTGRES_HOST: my-agent-core-db
     POSTGRES_PORT: 5432
     CORS_ORIGINS: "*"
+    LLM_CONFIG_FILE: /app/llm_providers.json
     LLM_PROVIDER: google
     LLM_MODEL: gemini-2.5-flash
     EMBEDDING_PROVIDER: google
@@ -38,8 +39,15 @@ env:
     - JWT_SECRET_KEY
     # --- Gateway -> core shared secret (/ingest) ---
     - INTERNAL_API_KEY
-    # --- LLM / embeddings ---
+    # --- Google embeddings / legacy LLM ---
     - GOOGLE_API_KEY
+    # Add any environment variables referenced by JSON `api_key_env` fields:
+    # - GEMINI_API_KEY
+    # - GEMINI_BACKUP_API_KEY
+    # - GROQ_API_KEY
+    # - OPENROUTER_API_KEY
+    # - OPENAI_API_KEY
+    # - ANTHROPIC_API_KEY
     # --- Media storage (ADR-003, OPTIONAL — any managed S3-compatible
     # bucket: S3, R2, Spaces, B2; never a self-hosted accessory here).
     # Uncomment + add to .kamal/secrets to enable:
@@ -51,6 +59,11 @@ env:
 
 ssh:
   user: deploy
+
+# For JSON provider profiles, provision the file on every app host and mount
+# it read-only into the container. The file is deliberately gitignored.
+# volumes:
+#   - /etc/my-agent/llm_providers.json:/app/llm_providers.json:ro
 
 builder:
   arch: amd64

@@ -152,7 +152,22 @@ def _parse_data_uri(uri: str | None) -> tuple[str, str] | None:
     return mime, payload
 
 
-def _current_message(inbound: InboundMessage, caps: ModelCapabilities) -> HumanMessage:
+def _active_model_label(*, voice: bool = False) -> str:
+    """Human-readable active model identity for diagnostic logs."""
+    from app.core import llm
+
+    if llm.has_provider_config():
+        try:
+            provider, model = llm.model_identity(voice=voice)
+            return f"{provider}:{model}"
+        except Exception:
+            pass
+    return f"{settings.llm_provider}:{settings.llm_model}"
+
+
+def _current_message(
+    inbound: InboundMessage, caps: ModelCapabilities, *, voice_route: bool = False
+) -> HumanMessage:
     """The inbound message as the model should see it (multimodal when possible)."""
     media = _parse_data_uri(inbound.media_url)
 
@@ -177,10 +192,11 @@ def _current_message(inbound: InboundMessage, caps: ModelCapabilities) -> HumanM
                     },
                 ]
             )
+        reason = "lacks vision" if not caps.vision else "has no media data"
         logger.warning(
-            "Image received but model '%s:%s' lacks vision (or no media data) — text fallback",
-            settings.llm_provider,
-            settings.llm_model,
+            "Image received but model '%s' %s — text fallback",
+            _active_model_label(voice=voice_route),
+            reason,
         )
         return HumanMessage(
             inbound.text
@@ -211,10 +227,11 @@ def _current_message(inbound: InboundMessage, caps: ModelCapabilities) -> HumanM
                 f'The user sent a voice message. Transcript: "{inbound.text}". '
                 "Respond to its content naturally. Do NOT say you transcribed it."
             )
+        reason = "lacks audio input" if not caps.audio else "has no media data"
         logger.warning(
-            "Audio received but model '%s:%s' lacks audio input (or no media data) — text fallback",
-            settings.llm_provider,
-            settings.llm_model,
+            "Audio received but model '%s' %s — text fallback",
+            _active_model_label(voice=voice_route),
+            reason,
         )
         return HumanMessage(
             "[The user sent a voice message you cannot listen to. "
@@ -255,34 +272,49 @@ def _extract_text(message) -> str:
 # ---------------------------------------------------------------------------
 
 
-def _capabilities() -> ModelCapabilities:
+def _capabilities(*, voice: bool = False) -> ModelCapabilities:
+    if voice:
+        from app.core import llm
+
+        provider, model = llm.model_identity(voice=True)
+        return resolve_capabilities(
+            provider,
+            model,
+            vision_override=settings.llm_supports_vision,
+            # Membership in a provider profile's voice_models is the declaration
+            # that this model accepts native audio input.
+            audio_override=True,
+        )
+
+    from app.core import llm
+
+    provider, model = llm.model_identity()
     return resolve_capabilities(
-        settings.llm_provider,
-        settings.llm_model,
+        provider,
+        model,
         vision_override=settings.llm_supports_vision,
         audio_override=settings.llm_supports_audio,
     )
 
 
 async def _transcribe_if_needed(
-    inbound: InboundMessage, caps: ModelCapabilities
+    inbound: InboundMessage, caps: ModelCapabilities, *, force: bool = False
 ) -> InboundMessage:
     """STT pre-pass (ADR-010): set `inbound.text` from the audio transcript.
 
-    Runs only for an audio message when the LLM lacks native audio and STT is
-    configured; otherwise (and on any STT failure) returns the inbound
-    unchanged, so `_current_message` keeps its graceful text fallback. Never
-    raises — STT must not break a turn.
+    Runs for an audio message when the selected model lacks native audio, or
+    when a failed native-audio pool needs a text fallback. Otherwise (and on
+    any STT failure) returns the inbound unchanged, so `_current_message`
+    keeps its graceful text fallback. Never raises — STT must not break a turn.
     """
-    if inbound.type != "audio" or caps.audio or not transcription.stt_enabled():
+    if (
+        inbound.type != "audio"
+        or inbound.text
+        or (caps.audio and not force)
+        or not transcription.stt_enabled()
+    ):
         return inbound
-    if not inbound.media_url or not inbound.media_url.startswith("data:"):
-        return inbound
-    try:
-        mime, audio = storage.parse_data_uri(inbound.media_url)
-    except ValueError:
-        return inbound
-    transcript = await transcription.transcribe(audio, mime)
+    transcript = await transcription.transcribe_data_uri(inbound.media_url)
     if not transcript:
         return inbound
     logger.info("STT transcribed inbound audio (%d chars)", len(transcript))
@@ -293,6 +325,8 @@ async def _invoke(
     context: TurnContext,
     messages: list,
     model: BaseChatModel | None,
+    *,
+    raise_on_error: bool = False,
 ) -> list[OutboundMessage]:
     """Run the assembled message list through the agent → canonical reply."""
     agent = _build_agent(model) if model is not None else _get_agent()
@@ -301,6 +335,8 @@ async def _invoke(
         reply = _extract_text(result["messages"][-1]).strip()
     except Exception:
         logger.exception("Agent turn failed for conversation %s", context.conversation_id)
+        if raise_on_error:
+            raise
         reply = settings.fallback_reply
 
     return [OutboundMessage(type="text", text=reply or settings.fallback_reply)]
@@ -318,7 +354,14 @@ async def run_turn(
     `model` overrides the configured LLM (tests inject a scripted fake).
     """
     config = await agent_config_service.get_config(session)
-    caps = _capabilities()
+    from app.core import llm
+
+    voice_route = model is None and inbound.type == "audio" and bool(llm.voice_models())
+    caps = _capabilities(voice=voice_route)
+    if model is None and inbound.type == "audio" and not voice_route and llm.has_provider_config():
+        # General pools may mix audio-capable and text-only models. Keep audio
+        # out of that route; use STT (or the existing type-it fallback).
+        caps = ModelCapabilities(vision=caps.vision, audio=False)
     inbound = await _transcribe_if_needed(inbound, caps)
     context = TurnContext(
         session=session,
@@ -327,15 +370,40 @@ async def run_turn(
         config=config,
     )
     fragments = await registry.get_prompt_fragments(context, inbound.text or "")
-    current = _current_message(inbound, caps)
+    current = _current_message(inbound, caps, voice_route=voice_route)
     messages = [
         _system_message(config, fragments, caps),
         *await _history_messages(session, conversation.id, settings.history_limit),
         current,
     ]
-    if model is None and _has_media_blocks(current):
-        from app.core import llm
+    if voice_route:
+        model = llm.get_voice_chat_model()
+        try:
+            return await _invoke(context, messages, model, raise_on_error=True)
+        except Exception:
+            logger.warning(
+                "Voice model pool failed for conversation %s; retrying with transcription and the general model",
+                context.conversation_id,
+            )
+            fallback_inbound = await _transcribe_if_needed(
+                inbound, ModelCapabilities(audio=False), force=True
+            )
+            fallback_caps = _capabilities()
+            # Do not send the audio block to a model from the general pool.
+            fallback_caps = ModelCapabilities(vision=fallback_caps.vision, audio=False)
+            fragments = await registry.get_prompt_fragments(
+                context, fallback_inbound.text or ""
+            )
+            fallback_messages = [
+                _system_message(config, fragments, fallback_caps),
+                *await _history_messages(
+                    session, conversation.id, settings.history_limit
+                ),
+                _current_message(fallback_inbound, fallback_caps),
+            ]
+            return await _invoke(context, fallback_messages, llm.get_chat_model())
 
+    if model is None and _has_media_blocks(current):
         model = llm.get_media_chat_model()
     return await _invoke(context, messages, model)
 
@@ -388,11 +456,21 @@ async def run_coalesced_turn(
         config=config,
     )
     fragments = await registry.get_prompt_fragments(context, query)
-    caps = _capabilities()
-    current = []
-    for m in batch:
-        inbound = await _transcribe_if_needed(await _message_to_inbound(m), caps)
-        current.append(_current_message(inbound, caps))
+    from app.core import llm
+
+    inbounds = [await _message_to_inbound(m) for m in batch]
+    has_audio = any(inbound.type == "audio" for inbound in inbounds)
+    has_image = any(inbound.type == "image" for inbound in inbounds)
+    voice_route = (
+        model is None and has_audio and not has_image and bool(llm.voice_models())
+    )
+    caps = _capabilities(voice=voice_route)
+    if model is None and has_audio and not voice_route and llm.has_provider_config():
+        caps = ModelCapabilities(vision=caps.vision, audio=False)
+    prepared = [
+        await _transcribe_if_needed(inbound, caps) for inbound in inbounds
+    ]
+    current = [_current_message(inbound, caps, voice_route=voice_route) for inbound in prepared]
     messages = [
         _system_message(config, fragments, caps),
         *await _history_messages(
@@ -400,8 +478,44 @@ async def run_coalesced_turn(
         ),
         *current,
     ]
-    if model is None and any(_has_media_blocks(c) for c in current):
-        from app.core import llm
+    if voice_route:
+        model = llm.get_voice_chat_model()
+        try:
+            return await _invoke(context, messages, model, raise_on_error=True)
+        except Exception:
+            logger.warning(
+                "Voice model pool failed for coalesced conversation %s; retrying with transcription and the general model",
+                context.conversation_id,
+            )
+            fallback_caps = _capabilities()
+            fallback_caps = ModelCapabilities(vision=fallback_caps.vision, audio=False)
+            fallback_inbounds = [
+                await _transcribe_if_needed(
+                    inbound, ModelCapabilities(audio=False), force=True
+                )
+                for inbound in inbounds
+            ]
+            fallback_query = "\n".join(
+                inbound.text for inbound in fallback_inbounds if inbound.text
+            )
+            fallback_fragments = await registry.get_prompt_fragments(
+                context, fallback_query
+            )
+            fallback_messages = [
+                _system_message(config, fallback_fragments, fallback_caps),
+                *await _history_messages(
+                    session,
+                    conversation.id,
+                    settings.history_limit,
+                    exclude_pending=True,
+                ),
+                *[
+                    _current_message(inbound, fallback_caps)
+                    for inbound in fallback_inbounds
+                ],
+            ]
+            return await _invoke(context, fallback_messages, llm.get_chat_model())
 
+    if model is None and any(_has_media_blocks(c) for c in current):
         model = llm.get_media_chat_model()
     return await _invoke(context, messages, model)

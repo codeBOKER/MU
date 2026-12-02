@@ -296,3 +296,94 @@ async def test_non_data_media_url_persists_verbatim(client, session):
         await session.exec(select(Message).where(Message.direction == "in"))
     ).one()
     assert inbound.media_url == "https://cdn.example.com/x.jpg"
+
+
+AUDIO_DATA_URI = "data:audio/ogg; codecs=opus;base64," + base64.b64encode(b"fake-ogg").decode()
+
+
+async def test_coalesced_media_upload_failure_falls_back_to_synchronous_turn(
+    client, session, monkeypatch
+):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "inbound_debounce_seconds", 5)
+    monkeypatch.setattr(storage, "is_configured", lambda: True)
+
+    async def broken_put_media(key, data, content_type):
+        raise RuntimeError("storage unreachable")
+
+    monkeypatch.setattr(storage, "put_media", broken_put_media)
+
+    seen_media_urls: list[str | None] = []
+
+    async def spy_run_turn(session_, conversation, inbound, **kwargs):
+        seen_media_urls.append(inbound.media_url)
+        return [OutboundMessage(type="text", text="Heard your voice note!")]
+
+    monkeypatch.setattr(orchestrator, "run_turn", spy_run_turn)
+
+    resp = await client.post(
+        "/ingest",
+        json=canonical_payload(
+            message={
+                "type": "audio",
+                "text": None,
+                "media_url": AUDIO_DATA_URI,
+                "raw": {"wamid": "wamid.voice1"},
+            }
+        ),
+    )
+    assert resp.status_code == 200
+    assert seen_media_urls == [AUDIO_DATA_URI]
+    assert resp.json()["messages"][0]["text"] == "Heard your voice note!"
+
+    inbound = (
+        await session.exec(select(Message).where(Message.direction == "in"))
+    ).one()
+    assert inbound.media_url is None
+    assert inbound.processed_at is not None
+
+
+async def test_audio_transcript_persisted_when_stt_enabled(
+    client, session, monkeypatch
+):
+    from app.core.config import settings
+    from app.services import transcription
+
+    monkeypatch.setattr(settings, "inbound_debounce_seconds", 5)
+    monkeypatch.setattr(storage, "is_configured", lambda: True)
+    monkeypatch.setattr(transcription, "stt_enabled", lambda: True)
+
+    uploads: list[tuple[str, bytes, str]] = []
+
+    async def fake_put_media(key, data, content_type):
+        uploads.append((key, data, content_type))
+
+    async def fake_transcribe(audio, mime):
+        assert audio == b"fake-ogg"
+        assert mime == "audio/ogg"
+        return "Hola, necesito ayuda con mi pedido"
+
+    monkeypatch.setattr(storage, "put_media", fake_put_media)
+    monkeypatch.setattr(transcription, "transcribe", fake_transcribe)
+
+    resp = await client.post(
+        "/ingest",
+        json=canonical_payload(
+            message={
+                "type": "audio",
+                "text": None,
+                "media_url": AUDIO_DATA_URI,
+                "raw": {"wamid": "wamid.voice2"},
+            }
+        ),
+    )
+    assert resp.status_code == 200
+    assert len(uploads) == 1
+
+    inbound = (
+        await session.exec(select(Message).where(Message.direction == "in"))
+    ).one()
+    assert inbound.type == "audio"
+    assert inbound.text == "Hola, necesito ayuda con mi pedido"
+    assert inbound.media_url and inbound.media_url.endswith(".ogg")

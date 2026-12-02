@@ -281,6 +281,8 @@
     "loadOlder": "Load older messages",
     "mediaImageAlt": "Attached image",
     "mediaOpen": "Open file",
+    "voiceMessage": "Voice message",
+    "mediaUnavailable": "Media unavailable",
     "filterAll": "All",
     "filterHuman": "Needs human",
     "filterChannelAll": "All channels",

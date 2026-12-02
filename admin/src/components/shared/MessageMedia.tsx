@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next"
-import { ExternalLink } from "lucide-react"
+import { ExternalLink, FileText, Image as ImageIcon, Mic, Video } from "lucide-react"
 import { useMediaUrl } from "@/hooks/useMediaUrl"
 import type { MessageItem } from "@/types/api"
 
@@ -8,13 +8,45 @@ import type { MessageItem } from "@/types/api"
  * <audio controls> for audio, an "open file" link for anything else.
  * Fetches the short-lived presigned URL via the JWT'd media endpoint —
  * <img src> can't send Authorization headers, so the hook does.
- * On error it renders nothing: the bubble's type badge stays as fallback.
+ * When media wasn't persisted or fails to load, renders a compact
+ * placeholder badge so media-only bubbles never appear empty.
  */
+const MEDIA_TYPES = new Set(["audio", "image", "video", "document"])
+
 export function MessageMedia({ message }: { message: MessageItem }) {
   const { t } = useTranslation()
   const { data, isLoading, isError } = useMediaUrl(message.id, message.has_media)
 
-  if (!message.has_media || isError) return null
+  if (!MEDIA_TYPES.has(message.type) && !message.has_media) {
+    return null
+  }
+
+  if (!message.has_media || isError) {
+    const icon =
+      message.type === "audio" ? (
+        <Mic className="h-3.5 w-3.5 shrink-0" />
+      ) : message.type === "image" ? (
+        <ImageIcon className="h-3.5 w-3.5 shrink-0" />
+      ) : message.type === "video" ? (
+        <Video className="h-3.5 w-3.5 shrink-0" />
+      ) : (
+        <FileText className="h-3.5 w-3.5 shrink-0" />
+      )
+
+    const label =
+      message.type === "audio"
+        ? t("conversations.voiceMessage")
+        : t(`conversations.type.${message.type}`, { defaultValue: message.type })
+
+    return (
+      <div className="my-1 flex items-center gap-1.5 rounded-md border border-border/50 bg-background/40 px-2.5 py-1.5 text-xs text-muted-foreground">
+        {icon}
+        <span className="font-medium text-foreground/80">{label}</span>
+        <span>·</span>
+        <span>{t("conversations.mediaUnavailable")}</span>
+      </div>
+    )
+  }
 
   if (isLoading || !data) {
     return (

@@ -47,7 +47,7 @@ export function Sidebar({
   const { t, i18n } = useTranslation()
   const location = useLocation()
   // Waiting-for-human badge on the conversations entry (polls, ADR-004).
-  const { data: humanCount } = useContacts({ mode: "human", limit: 1 }, { poll: true })
+  const { data: humanCount } = useContacts({ mode: "human", limit: 1 }, { poll: "badge" })
   const isExpanded = mobile ? open : expanded
   const isRtl = i18n.dir() === "rtl"
 

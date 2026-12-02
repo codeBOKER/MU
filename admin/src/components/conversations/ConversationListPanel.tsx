@@ -70,8 +70,8 @@ export function ConversationListPanel({
     { poll: true }
   )
 
-  const { data: humanCount } = useContacts({ mode: "human", limit: 1 }, { poll: true })
-  const { data: allCount } = useContacts({ limit: 1 }, { poll: true })
+  const { data: humanCount } = useContacts({ mode: "human", limit: 1 }, { poll: "badge" })
+  const { data: allCount } = useContacts({ limit: 1 }, { poll: "badge" })
 
   const totalPages = Math.max(1, Math.ceil((data?.total ?? 0) / PAGE_SIZE))
 

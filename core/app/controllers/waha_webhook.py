@@ -129,7 +129,13 @@ async def waha_webhook(
         async with httpx.AsyncClient(timeout=60.0) as client:
             response = await client.post(f"{gateway}/internal/webhook", content=raw, headers=headers)
     except httpx.HTTPError as exc:
-        logger.warning("WAHA adapter unavailable for session %s: %s", session_id, exc)
+        logger.warning(
+            "WAHA adapter unreachable for session %s at %s (%s: %r)",
+            session_id,
+            gateway,
+            type(exc).__name__,
+            exc,
+        )
         raise HTTPException(status_code=502, detail={"code": "GATEWAY_UNREACHABLE", "message": "Could not reach the WhatsApp message adapter."}) from exc
     if response.status_code >= 400:
         raise HTTPException(status_code=response.status_code, detail={"code": "GATEWAY_PROCESSING_FAILED", "message": "The WhatsApp message adapter could not process this event."})

@@ -281,6 +281,8 @@
     "loadOlder": "تحميل الرسائل الأقدم",
     "mediaImageAlt": "صورة مرفقة",
     "mediaOpen": "فتح الملف",
+    "voiceMessage": "رسالة صوتية",
+    "mediaUnavailable": "الوسائط غير متاحة",
     "filterAll": "الكل",
     "filterHuman": "تحتاج إلى موظف",
     "filterChannelAll": "كل القنوات",

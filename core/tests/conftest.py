@@ -49,8 +49,13 @@ def _no_dev_env(monkeypatch):
     # Default to the SYNCHRONOUS path so the existing ingest suite is unchanged;
     # the coalescing suite (ADR-008) opts in with its own positive value.
     monkeypatch.setattr(settings, "inbound_debounce_seconds", 0)
+    monkeypatch.setattr(settings, "llm_config_file", "__nonexistent_llm_providers__.json")
+    monkeypatch.setattr(settings, "stt_provider", "")
     for field in (
         "internal_api_key",
+        "stt_api_key",
+        "stt_base_url",
+        "stt_language",
         "storage_endpoint_url",
         "storage_bucket",
         "storage_access_key",

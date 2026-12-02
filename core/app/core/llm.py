@@ -1,30 +1,302 @@
-"""Chat model factory — one place where the LLM is chosen.
+"""LiteLLM chat model routing configured by provider profiles in JSON.
 
-Everything else (orchestrator, tools, memory) talks to a `BaseChatModel`;
-swapping provider/model is a .env change, never a code change:
+Each profile can define its own credential, general models, native-audio
+models, API base, and other LiteLLM parameters. Profiles and model entries are
+flattened in file order, which is also the failover order. Multiple profiles
+for the same provider are supported so accounts with separate API keys can be
+used as separate deployments.
 
-    LLM_PROVIDER=google     LLM_MODEL=gemini-3-flash-preview
-    LLM_PROVIDER=anthropic  LLM_MODEL=claude-sonnet-4-6
-    LLM_PROVIDER=openai     LLM_MODEL=gpt-5-mini
-    LLM_PROVIDER=ollama     LLM_MODEL=llama3.3          # local, no API key
-    LLM_PROVIDER=openrouter LLM_MODEL=qwen/qwen3-coder  # OpenAI-compatible
-
-Modality support (vision/audio) is resolved separately by
-app/core/llm_capabilities.py using the same provider/model pair.
+If the configured file is absent, the legacy `LLM_PROVIDER` + `LLM_MODEL`
+settings still build a single-model general pool.
 """
 
-from langchain.chat_models import init_chat_model
+import json
+import os
+import re
+from functools import lru_cache
+from pathlib import Path
+from typing import Any
+
+from dotenv import dotenv_values
 from langchain_core.language_models import BaseChatModel
+from langchain_litellm import ChatLiteLLM, ChatLiteLLMRouter
+from litellm import Router
 
 from app.core.config import settings
 
-OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
-
-# settings.llm_provider → init_chat_model's model_provider
-_PROVIDER_MAP = {
-    "google": "google_genai",
-    "openrouter": "openai",  # OpenAI-compatible API
+_LEGACY_PROVIDER_PREFIX = {
+    "google": "gemini",
+    "openrouter": "openrouter",
+    "ollama": "ollama",
 }
+_CAPABILITY_PROVIDER = {
+    "gemini": "google",
+    "vertex_ai": "google",
+    "ollama_chat": "ollama",
+}
+_SETTINGS_API_KEYS = {
+    "gemini": ("gemini_api_key", "google_api_key"),
+    "google": ("gemini_api_key", "google_api_key"),
+    "anthropic": ("anthropic_api_key",),
+    "openai": ("openai_api_key",),
+    "openrouter": ("openrouter_api_key",),
+    "groq": ("groq_api_key",),
+}
+_ENV_REFERENCE = re.compile(r"^\$\{([A-Za-z_][A-Za-z0-9_]*)\}$")
+
+
+def _config_path() -> Path:
+    path = Path(settings.llm_config_file).expanduser()
+    if not path.is_absolute():
+        # Resolve relative paths from the core project directory, regardless
+        # of whether the app was launched by uv, Docker Compose, or Gunicorn.
+        path = Path(__file__).resolve().parents[2] / path
+    return path.resolve()
+
+
+@lru_cache(maxsize=4)
+def _read_provider_config(path: str) -> dict[str, Any] | None:
+    config_path = Path(path)
+    if not config_path.is_file():
+        return None
+    try:
+        config = json.loads(config_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError(f"Could not read LLM provider config '{config_path}': {exc}") from exc
+
+    if not isinstance(config, dict) or not isinstance(config.get("providers"), list):
+        raise ValueError(
+            f"LLM provider config '{config_path}' must contain a 'providers' array"
+        )
+    defaults = config.get("defaults", {})
+    if not isinstance(defaults, dict):
+        raise ValueError("LLM provider config 'defaults' must be an object")
+
+    for index, profile in enumerate(config["providers"]):
+        if not isinstance(profile, dict) or not isinstance(profile.get("provider"), str):
+            raise ValueError(f"LLM provider entry {index} must include a provider string")
+        for key in ("models", "voice_models"):
+            models = profile.get(key, [])
+            if not isinstance(models, list) or any(not isinstance(m, str) for m in models):
+                raise ValueError(
+                    f"LLM provider entry {index} field '{key}' must be an array of strings"
+                )
+        litellm_params = profile.get("litellm_params", {})
+        if not isinstance(litellm_params, dict):
+            raise ValueError(
+                f"LLM provider entry {index} field 'litellm_params' must be an object"
+            )
+    return config
+
+
+def provider_config() -> dict[str, Any] | None:
+    """Load the JSON config, or None when using the legacy env settings."""
+    return _read_provider_config(str(_config_path()))
+
+
+def has_provider_config() -> bool:
+    return provider_config() is not None
+
+
+@lru_cache(maxsize=1)
+def _dotenv_secrets() -> dict[str, str | None]:
+    """Read .env values for JSON `api_key_env` references when locally used."""
+    env_file = settings.model_config.get("env_file", ".env")
+    if isinstance(env_file, (tuple, list)):
+        env_file = env_file[0] if env_file else ".env"
+    return dotenv_values(env_file)
+
+
+def _read_secret_env(name: str) -> str | None:
+    return os.getenv(name) or _dotenv_secrets().get(name)
+
+
+def _provider_api_key(provider: str) -> str | None:
+    """Resolve a conventional provider key for legacy or unkeyed profiles."""
+    for setting_name in _SETTINGS_API_KEYS.get(provider, ()):
+        if value := getattr(settings, setting_name, None):
+            return value
+    return _read_secret_env(f"{provider.upper()}_API_KEY")
+
+
+def _profile_api_key(profile: dict[str, Any]) -> str | None:
+    env_name = profile.get("api_key_env")
+    if env_name:
+        if not isinstance(env_name, str):
+            raise ValueError("Provider 'api_key_env' must be a string")
+        if value := _read_secret_env(env_name):
+            return value
+        raise ValueError(
+            f"Provider '{profile.get('name', profile['provider'])}' requires environment variable {env_name}"
+        )
+
+    value = profile.get("api_key")
+    if isinstance(value, str):
+        match = _ENV_REFERENCE.fullmatch(value)
+        if match:
+            env_name = match.group(1)
+            if env_value := _read_secret_env(env_name):
+                return env_value
+            raise ValueError(
+                f"Provider '{profile.get('name', profile['provider'])}' requires environment variable {env_name}"
+            )
+        if value.startswith("env:"):
+            env_name = value[4:]
+            if env_value := _read_secret_env(env_name):
+                return env_value
+            raise ValueError(
+                f"Provider '{profile.get('name', profile['provider'])}' requires environment variable {env_name}"
+            )
+        if value.strip():
+            return value
+    return _provider_api_key(profile["provider"])
+
+
+def _litellm_model(provider: str, model: str) -> str:
+    prefix = _LEGACY_PROVIDER_PREFIX.get(provider, provider)
+    if model.startswith(f"{prefix}/"):
+        return model
+    return f"{prefix}/{model}"
+
+
+def _legacy_profile() -> dict[str, Any]:
+    provider = _LEGACY_PROVIDER_PREFIX.get(settings.llm_provider, settings.llm_provider)
+    profile: dict[str, Any] = {
+        "name": "legacy",
+        "provider": provider,
+        "models": [settings.llm_model],
+        "voice_models": [],
+    }
+    if provider == "gemini":
+        profile["api_key"] = settings.gemini_api_key or settings.google_api_key
+    else:
+        profile["api_key"] = _provider_api_key(provider)
+    if provider == "openai" and settings.openai_base_url:
+        profile["api_base"] = settings.openai_base_url
+    elif provider == "ollama" and settings.ollama_base_url:
+        profile["api_base"] = settings.ollama_base_url
+    return profile
+
+
+def _pool_entries(pool_key: str) -> list[dict[str, Any]]:
+    config = provider_config()
+    profiles = config["providers"] if config is not None else [_legacy_profile()]
+    entries: list[dict[str, Any]] = []
+
+    for profile in profiles:
+        provider = profile["provider"]
+        models = profile.get(pool_key, [])
+        if not models:
+            continue
+        api_key = _profile_api_key(profile)
+        for model in models:
+            params = dict(profile.get("litellm_params", {}))
+            params["model"] = _litellm_model(provider, model)
+            if api_key:
+                params["api_key"] = api_key
+            api_base = profile.get("api_base")
+            if api_base:
+                params["api_base"] = api_base
+            entries.append(
+                {
+                    "provider": provider,
+                    "model": params["model"],
+                    "params": params,
+                    "profile": profile.get("name", provider),
+                }
+            )
+    return entries
+
+
+def general_models() -> list[str]:
+    """Configured general model pool, in failover order."""
+    models = [entry["model"] for entry in _pool_entries("models")]
+    if not models:
+        raise ValueError("LLM provider config must include at least one general model")
+    return models
+
+
+def voice_models() -> list[str]:
+    """Configured native-audio pool, in failover order."""
+    return [entry["model"] for entry in _pool_entries("voice_models")]
+
+
+def model_identity(*, voice: bool = False) -> tuple[str, str]:
+    """Return the first configured model as (capability-provider, model-name)."""
+    models = voice_models() if voice else general_models()
+    if not models:
+        raise ValueError("LLM_VOICE_MODELS has no configured native-audio model")
+    provider, _, name = models[0].partition("/")
+    return _CAPABILITY_PROVIDER.get(provider, provider), name
+
+
+def _config_defaults() -> dict[str, Any]:
+    config = provider_config()
+    return config.get("defaults", {}) if config else {}
+
+
+def _deployment(entry: dict[str, Any], group: str) -> dict[str, Any]:
+    return {"model_name": group, "litellm_params": dict(entry["params"])}
+
+
+def _add_pool(
+    model_list: list[dict[str, Any]],
+    fallbacks: list[dict[str, Any]],
+    pool_name: str,
+    entries: list[dict[str, Any]],
+) -> str:
+    if not entries:
+        raise ValueError(f"LLM provider config has no '{pool_name}' model entries")
+    groups = [f"{pool_name}-{index}" for index in range(len(entries))]
+    model_list.extend(
+        _deployment(entry, group) for entry, group in zip(entries, groups)
+    )
+    if len(groups) > 1:
+        fallbacks.append({groups[0]: groups[1:]})
+    return groups[0]
+
+
+@lru_cache(maxsize=1)
+def get_router() -> Router:
+    """Shared process-local LiteLLM Router; cooldown state is kept per worker."""
+    model_list: list[dict[str, Any]] = []
+    fallbacks: list[dict[str, list[str]]] = []
+    _add_pool(model_list, fallbacks, "general", _pool_entries("models"))
+    voice_entries = _pool_entries("voice_models")
+    if voice_entries:
+        _add_pool(model_list, fallbacks, "voice", voice_entries)
+
+    defaults = _config_defaults()
+    return Router(
+        model_list=model_list,
+        fallbacks=fallbacks,
+        default_litellm_params={
+            "drop_params": bool(defaults.get("drop_params", True))
+        },
+        num_retries=int(defaults.get("retries", settings.llm_router_retries)),
+        allowed_fails=int(defaults.get("allowed_fails", 1)),
+        cooldown_time=int(defaults.get("cooldown_seconds", 5)),
+        max_fallbacks=max(5, len(model_list)),
+    )
+
+
+def _routed_model(group: str, **kwargs) -> BaseChatModel:
+    # Let LiteLLM Router own retries instead of starting a second retry loop in
+    # the LangChain wrapper.
+    kwargs.setdefault("max_retries", 0)
+    if "thinking_budget" in kwargs:
+        model_kwargs = dict(kwargs.get("model_kwargs", {}))
+        model_kwargs["thinking_budget"] = kwargs.pop("thinking_budget")
+        kwargs["model_kwargs"] = model_kwargs
+    defaults = _config_defaults()
+    if group == "voice":
+        kwargs.setdefault("max_tokens", int(defaults.get("voice_max_tokens", 256)))
+    return ChatLiteLLMRouter(
+        router=get_router(),
+        model_name=f"{group}-0",
+        temperature=float(defaults.get("temperature", settings.llm_temperature)),
+        **kwargs,
+    )
 
 
 def get_chat_model(
@@ -32,43 +304,39 @@ def get_chat_model(
     model: str | None = None,
     **kwargs,
 ) -> BaseChatModel:
-    """Build the configured chat model (args default to settings)."""
-    provider = provider or settings.llm_provider
-    model = model or settings.llm_model
+    """Build the general routed model, or a direct model for explicit overrides."""
+    if provider is not None or model is not None:
+        provider = provider or settings.llm_provider
+        model = model or settings.llm_model
+        prefix = _LEGACY_PROVIDER_PREFIX.get(provider, provider)
+        params: dict[str, Any] = {
+            "model": _litellm_model(prefix, model),
+            "temperature": settings.llm_temperature,
+        }
+        if api_key := _provider_api_key(prefix):
+            params["api_key"] = api_key
+        if provider == "openai" and settings.openai_base_url:
+            params["api_base"] = settings.openai_base_url
+        if provider == "ollama" and settings.ollama_base_url:
+            params["api_base"] = settings.ollama_base_url
+        if "thinking_budget" in kwargs:
+            model_kwargs = dict(kwargs.pop("model_kwargs", {}))
+            model_kwargs["thinking_budget"] = kwargs.pop("thinking_budget")
+            params["model_kwargs"] = model_kwargs
+        params.update(kwargs)
+        return ChatLiteLLM(**params)
+    return _routed_model("general", **kwargs)
 
-    init_kwargs: dict = {
-        "model_provider": _PROVIDER_MAP.get(provider, provider),
-        "temperature": settings.llm_temperature,
-    }
 
-    if provider == "google" and settings.google_api_key:
-        init_kwargs["api_key"] = settings.google_api_key
-    elif provider == "anthropic" and settings.anthropic_api_key:
-        init_kwargs["api_key"] = settings.anthropic_api_key
-    elif provider == "openai" and settings.openai_api_key:
-        init_kwargs["api_key"] = settings.openai_api_key
-        if settings.openai_base_url:  # any OpenAI-compatible server
-            init_kwargs["base_url"] = settings.openai_base_url
-    elif provider == "openrouter":
-        init_kwargs["api_key"] = settings.openrouter_api_key
-        init_kwargs["base_url"] = OPENROUTER_BASE_URL
-    elif provider == "ollama" and settings.ollama_base_url:
-        init_kwargs["base_url"] = settings.ollama_base_url
-
-    init_kwargs.update(kwargs)
-    return init_chat_model(model, **init_kwargs)
+def get_voice_chat_model(**kwargs) -> BaseChatModel:
+    """Build the separate native-audio model pool."""
+    if not voice_models():
+        raise RuntimeError("No native-audio models are configured in the provider JSON")
+    return _routed_model("voice", **kwargs)
 
 
 def get_media_chat_model(**kwargs) -> BaseChatModel:
-    """The chat model for turns whose current message carries image/audio blocks.
-
-    Same as get_chat_model(), except Gemini's dynamic thinking is disabled:
-    with tools bound, gemini-2.5's reasoning frequently talks itself into
-    "I'm a text chat assistant" and refuses to look at attached media
-    (0/8 acknowledged the image in a live A/B; 8/8 with thinking off).
-    Text-only turns keep full thinking for tool routing; other providers
-    are untouched.
-    """
-    if settings.llm_provider == "google":
+    """Build the general model for image turns."""
+    if not has_provider_config() and settings.llm_provider == "google":
         kwargs.setdefault("thinking_budget", 0)
     return get_chat_model(**kwargs)

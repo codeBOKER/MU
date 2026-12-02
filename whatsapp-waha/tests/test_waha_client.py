@@ -137,3 +137,42 @@ async def test_download_media_is_size_bounded():
     await waha.close()
 
     assert result is None
+
+
+@respx.mock
+async def test_download_media_rebases_waha_localhost_url():
+    route = respx.get("http://127.0.0.1:32768/api/files/sess/msg.oga?token=abc").mock(
+        return_value=httpx.Response(
+            200,
+            content=b"ogg-bytes",
+            headers={"content-type": "audio/ogg; codecs=opus"},
+        )
+    )
+    waha = client(base_url="http://127.0.0.1:32768")
+
+    result = await waha.download_media(
+        "http://localhost:3000/api/files/sess/msg.oga?token=abc"
+    )
+    await waha.close()
+
+    assert result == (b"ogg-bytes", "audio/ogg")
+    assert route.called
+    assert route.calls[0].request.headers["X-Api-Key"] == "sekret"
+
+
+@respx.mock
+async def test_download_media_keeps_external_https_url():
+    route = respx.get("https://cdn.example.com/media/voice.ogg").mock(
+        return_value=httpx.Response(
+            200,
+            content=b"ext-bytes",
+            headers={"content-type": "audio/ogg"},
+        )
+    )
+    waha = client(base_url="http://127.0.0.1:32768")
+
+    result = await waha.download_media("https://cdn.example.com/media/voice.ogg")
+    await waha.close()
+
+    assert result == (b"ext-bytes", "audio/ogg")
+    assert route.called

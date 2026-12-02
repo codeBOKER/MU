@@ -11,7 +11,8 @@ FastAPI · SQLModel · PostgreSQL + pgvector · Alembic · JWT · LangChain · L
 ## Local dev
 
 ```bash
-cp .env.example .env     # configure DB + JWT + LLM key
+cp .env.example .env
+cp llm_providers.example.json llm_providers.json  # fill in provider API keys/models
 uv sync
 make migrate
 make dev                 # http://localhost:8090  (/docs) — port via PORT in .env
@@ -73,24 +74,62 @@ DB-editable system prompt (`agent_config`, editable in the admin panel) + conver
 history + long-term memories (pgvector) + the current message — multimodal
 (image/audio content blocks) when the configured model supports it.
 
-**Swappable LLM** — a `.env` change, never code (`app/core/llm.py`):
+**LLM provider profiles with failover** are configured in
+`llm_providers.json`. LiteLLM routes across the provider profiles and model
+arrays in file order. On rate limits or provider errors it tries the next
+entry. Multiple profiles may use the same provider with different API keys:
 
-```bash
-LLM_PROVIDER=google     LLM_MODEL=gemini-2.5-flash      # default (multimodal)
-LLM_PROVIDER=anthropic  LLM_MODEL=claude-sonnet-4-6
-LLM_PROVIDER=openai     LLM_MODEL=gpt-5-mini
-LLM_PROVIDER=openrouter LLM_MODEL=vendor/model
-LLM_PROVIDER=ollama     LLM_MODEL=llama3.3              # local, no key
+```json
+{
+  "providers": [
+    {
+      "name": "gemini-primary",
+      "provider": "gemini",
+      "api_key": "...",
+      "models": ["gemini-2.5-flash"],
+      "voice_models": ["gemini-2.5-flash"]
+    },
+    {
+      "name": "gemini-backup-account",
+      "provider": "gemini",
+      "api_key": "...different key...",
+      "models": ["gemini-2.5-flash"],
+      "voice_models": ["gemini-2.5-flash"]
+    },
+    {
+      "name": "groq-primary",
+      "provider": "groq",
+      "api_key": "...",
+      "models": ["llama-3.3-70b-versatile"],
+      "voice_models": []
+    }
+  ]
+}
 ```
 
-Per-model vision/audio support is auto-detected (`app/core/llm_capabilities.py`);
-unknown models degrade to text-only with a warning (override with
-`LLM_SUPPORTS_VISION` / `LLM_SUPPORTS_AUDIO`).
+Copy `llm_providers.example.json` to `llm_providers.json`; the real config is
+gitignored because it may contain credentials. `LLM_CONFIG_FILE` in `.env`
+selects another path. Docker Compose mounts this file read-only into Core;
+production deployments should mount it at the configured container path too.
+Put LiteLLM's provider prefix in `provider`, then list
+the provider's model IDs without repeating that prefix. `api_key` can contain
+the key directly, or use `api_key_env` / `${ENV_VAR}` to read it from the
+process environment. Optional per-profile `api_base` and `litellm_params` let
+you configure custom endpoints and provider-specific request settings.
+Same-model retries, cooldown time, allowed failures, and temperature are
+configurable under the JSON `defaults` object. The legacy `LLM_PROVIDER` and
+`LLM_MODEL` settings are used when the JSON file is absent.
 
-**Voice notes on an audio-less LLM** (ADR-010): set `STT_PROVIDER` (default Groq
-`whisper-large-v3-turbo` — native OGG/Opus, cheapest) + a separate `STT_API_KEY`
-and inbound audio is transcribed to text before the turn. Unset = the agent asks
-the user to type it. Native-audio models (Gemini) ignore STT and hear directly.
+Every entry in `voice_models` must accept native audio input. Voice requests
+use that separate list; if it is empty or all voice models fail, the core
+tries the configured STT service and then the general model pool. Without STT,
+the agent asks the user to send the voice message as text. A configured
+general pool never receives audio directly, since its fallbacks may not accept
+it. Per-model vision support is resolved in
+`app/core/llm_capabilities.py`; unknown general models default to text-only
+(override with `LLM_SUPPORTS_VISION`). Legacy single-model settings still use
+the existing audio capability detection. Set `STT_PROVIDER` (for example
+`groq`) and the separate `STT_API_KEY` to enable transcription.
 
 **Embeddings are swappable too** (`app/core/embeddings.py`, via
 `init_embeddings()`): `EMBEDDING_PROVIDER` google/openai/ollama. The vector

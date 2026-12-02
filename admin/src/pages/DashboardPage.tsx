@@ -16,7 +16,7 @@ const sections = [
 export function DashboardPage() {
   const { t } = useTranslation()
   // Conversations waiting for a human (polls — the dashboard is the lobby)
-  const { data: humanCount } = useContacts({ mode: "human", limit: 1 }, { poll: true })
+  const { data: humanCount } = useContacts({ mode: "human", limit: 1 }, { poll: "badge" })
   const waiting = humanCount?.total ?? 0
 
   return (

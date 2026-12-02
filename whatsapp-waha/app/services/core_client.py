@@ -22,8 +22,29 @@ class CoreClient:
             )
             response.raise_for_status()
             return response.json()
+        except httpx.HTTPStatusError as exc:
+            response = exc.response
+            request_id = response.headers.get("x-request-id", "unavailable")
+            logger.error(
+                "core /ingest returned HTTP %s (%s), request_id=%s",
+                response.status_code,
+                response.reason_phrase,
+                request_id,
+            )
+            return None
+        except httpx.RequestError as exc:
+            logger.error(
+                "core /ingest request failed (%s): %r",
+                type(exc).__name__,
+                exc,
+            )
+            return None
         except httpx.HTTPError as exc:
-            logger.error("core /ingest error: %s", exc)
+            logger.error(
+                "core /ingest HTTP client error (%s): %r",
+                type(exc).__name__,
+                exc,
+            )
             return None
 
     async def waha_runtime(self) -> dict:

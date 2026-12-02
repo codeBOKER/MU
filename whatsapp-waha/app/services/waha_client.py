@@ -3,7 +3,7 @@
 import base64
 import copy
 import logging
-from urllib.parse import quote, urljoin
+from urllib.parse import quote, urljoin, urlparse
 
 import httpx
 
@@ -427,9 +427,21 @@ class WahaClient:
             },
         )
 
+    def _media_target_url(self, url: str) -> str:
+        """Rebase WAHA-internal file URLs (e.g. http://localhost:3000/api/files/...) onto self.base_url."""
+        parsed = urlparse(url)
+        if not parsed.scheme:
+            return urljoin(self.base_url, url.lstrip("/"))
+        if parsed.hostname in {"localhost", "127.0.0.1", "0.0.0.0"} or parsed.path.startswith("/api/files/"):
+            path_and_query = parsed.path.lstrip("/")
+            if parsed.query:
+                path_and_query = f"{path_and_query}?{parsed.query}"
+            return urljoin(self.base_url, path_and_query)
+        return url
+
     async def download_media(self, url: str) -> tuple[bytes, str] | None:
         """Download a WAHA media object (API-key protected), bounded in size."""
-        target = urljoin(self.base_url, url)
+        target = self._media_target_url(url)
         try:
             async with self.client.stream(
                 "GET", target, timeout=self.media_timeout

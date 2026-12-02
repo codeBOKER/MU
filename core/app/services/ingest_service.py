@@ -31,7 +31,7 @@ from app.core import storage
 from app.core.config import settings
 from app.models import Contact, Conversation, Message, WahaChannel
 from app.schemas.ingest import ContactPayload, IngestRequest, IngestResponse
-from app.services import memory_service, orchestrator
+from app.services import memory_service, orchestrator, transcription
 
 logger = logging.getLogger(__name__)
 
@@ -171,9 +171,31 @@ async def _store_inbound_media(
         return None
 
 
+async def _prepare_audio_transcript(request: IngestRequest) -> IngestRequest:
+    """Transcribe an inbound audio data URI once so Message.text and RAG have text."""
+    if (
+        request.message.type != "audio"
+        or request.message.text
+        or not transcription.stt_enabled()
+    ):
+        return request
+    transcript = await transcription.transcribe_data_uri(request.message.media_url)
+    if not transcript:
+        return request
+    return request.model_copy(
+        update={"message": request.message.model_copy(update={"text": transcript})}
+    )
+
+
 async def _persist_inbound(
-    session: AsyncSession, contact: Contact, conversation: Conversation,
+    session: AsyncSession,
+    contact: Contact,
+    conversation: Conversation,
     request: IngestRequest,
+    *,
+    message_id: uuid.UUID | None = None,
+    pre_stored_media_key: str | None = None,
+    skip_media_upload: bool = False,
 ) -> Message:
     """Persist the inbound message (timestamped by the gateway when provided).
 
@@ -182,18 +204,23 @@ async def _persist_inbound(
     in media_url — otherwise history stays text-only as before (the
     media_id in `raw` allows re-download if needed).
     """
-    inbound = Message(
-        conversation_id=conversation.id,
-        direction="in",
-        type=request.message.type,
-        text=request.message.text,
-        media_url=None,
-        meta=request.message.raw,
-        created_at=_to_naive_utc(request.received_at),
-    )
+    inbound_kwargs: dict = {
+        "conversation_id": conversation.id,
+        "direction": "in",
+        "type": request.message.type,
+        "text": request.message.text,
+        "media_url": None,
+        "meta": request.message.raw,
+        "created_at": _to_naive_utc(request.received_at),
+    }
+    if message_id is not None:
+        inbound_kwargs["id"] = message_id
+    inbound = Message(**inbound_kwargs)
     media_url = request.message.media_url
     if media_url and media_url.startswith("data:"):
-        if storage.is_configured():
+        if pre_stored_media_key is not None:
+            inbound.media_url = pre_stored_media_key
+        elif not skip_media_upload and storage.is_configured():
             inbound.media_url = await _store_inbound_media(
                 contact.id, inbound.id, media_url
             )
@@ -225,15 +252,56 @@ async def handle_ingest(session: AsyncSession, request: IngestRequest) -> Ingest
 
     contact = await upsert_contact(session, request.channel, request.contact)
     conversation = await get_or_create_conversation(session, contact.id)
+    request = await _prepare_audio_transcript(request)
 
     if settings.inbound_debounce_seconds > 0:
+        if request.message.media_url and request.message.media_url.startswith("data:"):
+            if not storage.is_configured():
+                # Deferred turns rehydrate media from its stored object key. With
+                # storage disabled, _persist_inbound intentionally drops inline
+                # data URIs, so keep media in this turn and reply synchronously.
+                logger.info(
+                    "Processing inbound %s synchronously because media storage is not configured",
+                    request.message.type,
+                )
+                return await _run_synchronous(session, contact, conversation, request)
+            inbound_id = uuid.uuid4()
+            stored_key = await _store_inbound_media(
+                contact.id, inbound_id, request.message.media_url
+            )
+            if stored_key is None:
+                logger.warning(
+                    "Media upload failed for inbound %s — processing synchronously so inline media is preserved",
+                    request.message.type,
+                )
+                return await _run_synchronous(
+                    session,
+                    contact,
+                    conversation,
+                    request,
+                    message_id=inbound_id,
+                    skip_media_upload=True,
+                )
+            return await _schedule_coalesced(
+                session,
+                contact,
+                conversation,
+                request,
+                message_id=inbound_id,
+                pre_stored_media_key=stored_key,
+            )
         return await _schedule_coalesced(session, contact, conversation, request)
     return await _run_synchronous(session, contact, conversation, request)
 
 
 async def _schedule_coalesced(
-    session: AsyncSession, contact: Contact, conversation: Conversation,
+    session: AsyncSession,
+    contact: Contact,
+    conversation: Conversation,
     request: IngestRequest,
+    *,
+    message_id: uuid.UUID | None = None,
+    pre_stored_media_key: str | None = None,
 ) -> IngestResponse:
     """Deferred path (ADR-008): persist as pending, arm the window, ack empty.
 
@@ -241,7 +309,14 @@ async def _schedule_coalesced(
     processed (a human owns the reply) and arms NOTHING — the coalesce worker
     never sees human-owned threads.
     """
-    inbound = await _persist_inbound(session, contact, conversation, request)
+    inbound = await _persist_inbound(
+        session,
+        contact,
+        conversation,
+        request,
+        message_id=message_id,
+        pre_stored_media_key=pre_stored_media_key,
+    )
     if conversation.mode == "human":
         inbound.processed_at = _to_naive_utc(None)  # handled by a human, not pending
     else:
@@ -257,8 +332,13 @@ async def _schedule_coalesced(
 
 
 async def _run_synchronous(
-    session: AsyncSession, contact: Contact, conversation: Conversation,
+    session: AsyncSession,
+    contact: Contact,
+    conversation: Conversation,
     request: IngestRequest,
+    *,
+    message_id: uuid.UUID | None = None,
+    skip_media_upload: bool = False,
 ) -> IngestResponse:
     """Synchronous path (INBOUND_DEBOUNCE_SECONDS=0): run the turn inline."""
     # Human mode (ADR-004) — checked FIRST: a human owns this thread, so the
@@ -266,7 +346,14 @@ async def _run_synchronous(
     # silence on every channel (gateways render 0..N messages), which is how
     # channels inherit human mode with zero changes.
     if conversation.mode == "human":
-        inbound = await _persist_inbound(session, contact, conversation, request)
+        inbound = await _persist_inbound(
+            session,
+            contact,
+            conversation,
+            request,
+            message_id=message_id,
+            skip_media_upload=skip_media_upload,
+        )
         inbound.processed_at = _to_naive_utc(None)
         conversation.updated_at = _to_naive_utc(None)
         session.add(conversation)
@@ -276,7 +363,14 @@ async def _run_synchronous(
     # Agent turn (LangGraph — history query must not see the current message yet)
     replies = await orchestrator.run_turn(session, conversation, request.message)
 
-    inbound = await _persist_inbound(session, contact, conversation, request)
+    inbound = await _persist_inbound(
+        session,
+        contact,
+        conversation,
+        request,
+        message_id=message_id,
+        skip_media_upload=skip_media_upload,
+    )
     inbound.processed_at = _to_naive_utc(None)  # handled inline, never pending
 
     # Persist outbound message(s)

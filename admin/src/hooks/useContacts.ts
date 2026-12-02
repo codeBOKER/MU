@@ -26,11 +26,22 @@ import type {
 } from "@/types/api"
 
 // Poll quickly enough for inbound WhatsApp events to appear without a refresh.
-export const INBOX_POLL_MS = 1000
+export const INBOX_POLL_MS = 2000
+// Secondary counters (sidebar/tab badges) poll less aggressively to cut DB load.
+export const INBOX_BADGE_POLL_MS = 10000
+
+export type PollOption = boolean | "badge" | number
+
+export function resolvePollInterval(poll?: PollOption): number | undefined {
+  if (poll === true) return INBOX_POLL_MS
+  if (poll === "badge") return INBOX_BADGE_POLL_MS
+  if (typeof poll === "number" && poll > 0) return poll
+  return undefined
+}
 
 export function useContacts(
   params: PaginationParams & { mode?: ConversationMode; channel?: string },
-  options?: { poll?: boolean }
+  options?: { poll?: PollOption }
 ) {
   return useQuery({
     queryKey: ["contacts", params],
@@ -43,11 +54,11 @@ export function useContacts(
       return data
     },
     placeholderData: keepPreviousData,
-    refetchInterval: options?.poll ? INBOX_POLL_MS : undefined,
+    refetchInterval: resolvePollInterval(options?.poll),
   })
 }
 
-export function useContact(contactId: string, options?: { poll?: boolean }) {
+export function useContact(contactId: string, options?: { poll?: PollOption }) {
   return useQuery({
     queryKey: ["contacts", contactId],
     queryFn: async () => {
@@ -61,14 +72,14 @@ export function useContact(contactId: string, options?: { poll?: boolean }) {
       )
       return data
     },
-    refetchInterval: options?.poll ? INBOX_POLL_MS : undefined,
+    refetchInterval: resolvePollInterval(options?.poll),
   })
 }
 
 export function useContactMessages(
   contactId: string,
   params: PaginationParams,
-  options?: { poll?: boolean }
+  options?: { poll?: PollOption }
 ) {
   return useQuery({
     queryKey: ["contacts", contactId, "messages", params],
@@ -81,7 +92,7 @@ export function useContactMessages(
       return data
     },
     placeholderData: keepPreviousData,
-    refetchInterval: options?.poll ? INBOX_POLL_MS : undefined,
+    refetchInterval: resolvePollInterval(options?.poll),
   })
 }
 

@@ -83,3 +83,14 @@ async def transcribe(audio: bytes, mime: str) -> str | None:
     # response_format=text → plain-text body (not JSON).
     transcript = response.text.strip()
     return transcript or None
+
+
+async def transcribe_data_uri(data_uri: str | None) -> str | None:
+    """Transcribe an inline `data:` audio URI; returns None if disabled or invalid."""
+    if not stt_enabled() or not data_uri or not data_uri.startswith("data:"):
+        return None
+    try:
+        mime, audio = storage.parse_data_uri(data_uri)
+    except ValueError:
+        return None
+    return await transcribe(audio, mime)

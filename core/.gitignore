@@ -37,6 +37,7 @@ env/
 .env
 .env.local
 .env.*.local
+llm_providers.json
 
 # Testing
 .pytest_cache/
