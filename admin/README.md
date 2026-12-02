@@ -13,11 +13,12 @@ React 19 · TypeScript · Vite · TanStack Query · Tailwind CSS · shadcn/ui ·
 | Route | What it does |
 |---|---|
 | `/` | Dashboard — section overview + "waiting for a human" counter |
-| `/prompt` | Edit the agent's system prompt (`agent_config`) — takes effect next turn, no redeploy |
+| `/assistant-setup` | Two large choices for configuring agents or personas |
+| `/agents` | Define agent rules, permissions and per-agent tools — takes effect next turn, no redeploy |
+| `/personas` | Define response styles independently from agents |
 | `/faq` | FAQ knowledge base: CRUD, WhatsApp conversation extraction with account and output-language selection, editable suggestions with source IDs, re-embed all, and retrieval preview |
 | `/knowledge` | Document knowledge base: drag & drop upload (pdf, docx, txt, md, html), live processing states, reprocess, retrieval preview |
-| `/tools` | Tool registry: per-tool enable switches + module settings **auto-rendered from each module's `config_schema()`** JSON Schema (`SchemaForm`) |
-| `/conversations` | Contacts → chat timeline (inline images / playable audio via presigned URLs when the core has storage configured) + per-contact memories. **Human-handoff inbox** (ADR-004): 🚨 badge + "needs human" filter, "Take over"/"Resume bot", a composer that sends through the channel (polling ~5s) and surfaces WhatsApp's 24h window (countdown / disabled when closed) |
+| `/conversations` | Contacts → chat timeline (inline images / playable audio via presigned URLs when the core has storage configured) + per-contact memories. Assign an agent and persona independently to each conversation and switch human takeover on or off. |
 | `/leads` | Leads the agent captured (name, contact, email/phone, interest, configurable extra fields) |
 
 ## Local dev

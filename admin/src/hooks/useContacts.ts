@@ -12,15 +12,19 @@ import {
   listSampleMessages,
   sendSampleMessage,
   setSampleMode,
+  setSampleAgent,
+  setSamplePersona,
   stubConversations,
 } from "@/lib/dev-sample-conversations"
 import type {
   ContactDetail,
   ContactListItem,
+  AgentAssignmentResponse,
   ConversationMode,
   MemoryItem,
   MessageItem,
   ModeResponse,
+  PersonaAssignmentResponse,
   Paginated,
   PaginationParams,
 } from "@/types/api"
@@ -119,6 +123,44 @@ export function useSetMode(contactId: string) {
       const { data } = await apiClient.put<ModeResponse>(
         `/admin/contacts/${contactId}/mode`,
         { mode }
+      )
+      return data
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["contacts"] }),
+  })
+}
+
+export function useSetPersona(contactId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (personaId: string) => {
+      if (stubConversations) {
+        const result = setSamplePersona(contactId, personaId)
+        if (!result) throw new Error(`Sample persona not found: ${personaId}`)
+        return result
+      }
+      const { data } = await apiClient.put<PersonaAssignmentResponse>(
+        `/admin/contacts/${contactId}/persona`,
+        { persona_id: personaId }
+      )
+      return data
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["contacts"] }),
+  })
+}
+
+export function useSetAgent(contactId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (agentId: string) => {
+      if (stubConversations) {
+        const result = setSampleAgent(contactId, agentId)
+        if (!result) throw new Error(`Sample agent not found: ${agentId}`)
+        return result
+      }
+      const { data } = await apiClient.put<AgentAssignmentResponse>(
+        `/admin/contacts/${contactId}/agent`,
+        { agent_id: agentId }
       )
       return data
     },

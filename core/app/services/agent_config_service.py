@@ -7,7 +7,7 @@ Migration 003 seeds it; get_config() self-heals if the row is missing
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from app.models import AgentConfig
+from app.models import Agent, AgentConfig
 
 
 async def get_config(session: AsyncSession) -> AgentConfig:
@@ -21,6 +21,6 @@ async def get_config(session: AsyncSession) -> AgentConfig:
     return config
 
 
-def tool_enabled(config: AgentConfig, tool_name: str) -> bool:
+def tool_enabled(config: Agent | AgentConfig, tool_name: str) -> bool:
     """Missing key = enabled, so new modules work without touching config."""
     return bool(config.enabled_tools.get(tool_name, True))

@@ -6,13 +6,13 @@ from pydantic import BaseModel
 class ToolInfo(BaseModel):
     name: str
     description: str
-    enabled: bool  # agent_config.enabled_tools, missing key = enabled
+    enabled: bool  # agents.enabled_tools, missing key = enabled
 
 
 class ModuleInfo(BaseModel):
     name: str
     tools: list[ToolInfo]
-    # Key inside agent_config.tool_config holding this module's settings
+    # Key inside agents.tool_config holding this module's settings
     # (module.config_key, defaults to the module name)
     config_key: str
     # JSON Schema from config_schema().model_json_schema(), None if the

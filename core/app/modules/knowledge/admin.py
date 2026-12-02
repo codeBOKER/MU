@@ -16,14 +16,23 @@ from fastapi import (
     UploadFile,
     status,
 )
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
+from sqlalchemy import delete, insert
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.db.session import get_session
 from app.modules.knowledge import service
 from app.modules.knowledge.extract import UnsupportedType, validate_type
-from app.modules.knowledge.models import Document
+from app.models import Agent
+from app.modules.faq.models import FaqEntry
+from app.modules.knowledge.models import (
+    Document,
+    KnowledgeGroup,
+    knowledge_group_agents,
+    knowledge_group_documents,
+    knowledge_group_faq_entries,
+)
 
 SNIPPET_CHARS = 400
 
@@ -50,6 +59,38 @@ class SearchHit(BaseModel):
     similarity: float
 
 
+class KnowledgeGroupPayload(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    description: str | None = Field(default=None, max_length=4000)
+    document_ids: list[uuid.UUID] = Field(default_factory=list)
+    faq_entry_ids: list[uuid.UUID] = Field(default_factory=list)
+    agent_ids: list[uuid.UUID] = Field(default_factory=list)
+
+    @field_validator("name")
+    @classmethod
+    def strip_name(cls, value: str) -> str:
+        return value.strip()
+
+
+class KnowledgeGroupResponse(BaseModel):
+    id: uuid.UUID
+    name: str
+    description: str | None
+    document_ids: list[uuid.UUID]
+    faq_entry_ids: list[uuid.UUID]
+    agent_ids: list[uuid.UUID]
+    created_at: datetime
+    updated_at: datetime
+
+
+class AgentKnowledgeGroupsPayload(BaseModel):
+    group_ids: list[uuid.UUID] = Field(default_factory=list)
+
+
+class AgentKnowledgeGroupsResponse(BaseModel):
+    group_ids: list[uuid.UUID]
+
+
 def _to_response(document: Document) -> DocumentResponse:
     return DocumentResponse(
         id=document.id,
@@ -63,6 +104,83 @@ def _to_response(document: Document) -> DocumentResponse:
         created_at=document.created_at,
         updated_at=document.updated_at,
     )
+
+
+async def _ids_for_group(session: AsyncSession, table, value_column: str) -> dict[uuid.UUID, list[uuid.UUID]]:
+    result = await session.exec(select(table.c.group_id, table.c[value_column]))
+    grouped: dict[uuid.UUID, list[uuid.UUID]] = {}
+    for group_id, value in result.all():
+        grouped.setdefault(group_id, []).append(value)
+    return grouped
+
+
+async def _group_responses(
+    session: AsyncSession, groups: list[KnowledgeGroup]
+) -> list[KnowledgeGroupResponse]:
+    document_ids = await _ids_for_group(
+        session, knowledge_group_documents, "document_id"
+    )
+    faq_entry_ids = await _ids_for_group(
+        session, knowledge_group_faq_entries, "faq_entry_id"
+    )
+    agent_ids = await _ids_for_group(session, knowledge_group_agents, "agent_id")
+    return [
+        KnowledgeGroupResponse(
+            id=group.id,
+            name=group.name,
+            description=group.description,
+            document_ids=document_ids.get(group.id, []),
+            faq_entry_ids=faq_entry_ids.get(group.id, []),
+            agent_ids=agent_ids.get(group.id, []),
+            created_at=group.created_at,
+            updated_at=group.updated_at,
+        )
+        for group in groups
+    ]
+
+
+async def _validate_group_members(
+    session: AsyncSession, payload: KnowledgeGroupPayload
+) -> None:
+    if not payload.name.strip():
+        raise HTTPException(status_code=422, detail="Group name is required")
+    if not payload.document_ids and not payload.faq_entry_ids:
+        raise HTTPException(
+            status_code=422,
+            detail="A group must contain at least one document or FAQ entry",
+        )
+
+    checks = (
+        (Document, payload.document_ids, "Document"),
+        (FaqEntry, payload.faq_entry_ids, "FAQ entry"),
+        (Agent, payload.agent_ids, "Agent"),
+    )
+    for model, ids, label in checks:
+        unique_ids = set(ids)
+        if not unique_ids:
+            continue
+        found = await session.exec(select(model.id).where(model.id.in_(unique_ids)))
+        if set(found.all()) != unique_ids:
+            raise HTTPException(status_code=422, detail=f"One or more {label}s do not exist")
+
+
+async def _replace_group_links(
+    session: AsyncSession,
+    group_id: uuid.UUID,
+    table,
+    value_column: str,
+    values: list[uuid.UUID],
+) -> None:
+    await session.execute(delete(table).where(table.c.group_id == group_id))
+    unique_values = list(dict.fromkeys(values))
+    if unique_values:
+        await session.execute(
+            insert(table),
+            [
+                {"group_id": group_id, value_column: value}
+                for value in unique_values
+            ],
+        )
 
 
 async def _get_or_404(session: AsyncSession, document_id: uuid.UUID) -> Document:
@@ -82,6 +200,7 @@ def register(router: APIRouter) -> None:
         q: str,
         top_k: int = 8,
         min_similarity: float = 0.0,
+        agent_id: uuid.UUID | None = None,
         session: AsyncSession = Depends(get_session),
     ):
         """Retrieval preview for operators — what would the agent see?
@@ -90,7 +209,11 @@ def register(router: APIRouter) -> None:
         that tune the tool's threshold. Embeddings outage degrades to [].
         """
         hits = await service.search(
-            session, q, top_k=top_k, min_similarity=min_similarity
+            session,
+            q,
+            top_k=top_k,
+            min_similarity=min_similarity,
+            agent_id=agent_id,
         )
         return [
             SearchHit(
@@ -109,6 +232,135 @@ def register(router: APIRouter) -> None:
             select(Document).order_by(Document.created_at.desc())
         )
         return [_to_response(d) for d in result.all()]
+
+    @router.get("/groups", response_model=list[KnowledgeGroupResponse])
+    async def list_groups(session: AsyncSession = Depends(get_session)):
+        result = await session.exec(
+            select(KnowledgeGroup).order_by(KnowledgeGroup.updated_at.desc())
+        )
+        return await _group_responses(session, list(result.all()))
+
+    @router.post(
+        "/groups",
+        response_model=KnowledgeGroupResponse,
+        status_code=status.HTTP_201_CREATED,
+    )
+    async def create_group(
+        payload: KnowledgeGroupPayload,
+        session: AsyncSession = Depends(get_session),
+    ):
+        await _validate_group_members(session, payload)
+        group = KnowledgeGroup(
+            name=payload.name.strip(), description=(payload.description or "").strip() or None
+        )
+        session.add(group)
+        await session.flush()
+        await _replace_group_links(
+            session, group.id, knowledge_group_documents, "document_id", payload.document_ids
+        )
+        await _replace_group_links(
+            session,
+            group.id,
+            knowledge_group_faq_entries,
+            "faq_entry_id",
+            payload.faq_entry_ids,
+        )
+        await _replace_group_links(
+            session, group.id, knowledge_group_agents, "agent_id", payload.agent_ids
+        )
+        await session.commit()
+        return (await _group_responses(session, [group]))[0]
+
+    @router.put("/groups/{group_id}", response_model=KnowledgeGroupResponse)
+    async def update_group(
+        group_id: uuid.UUID,
+        payload: KnowledgeGroupPayload,
+        session: AsyncSession = Depends(get_session),
+    ):
+        group = await session.get(KnowledgeGroup, group_id)
+        if group is None:
+            raise HTTPException(status_code=404, detail="Knowledge group not found")
+        await _validate_group_members(session, payload)
+        group.name = payload.name.strip()
+        group.description = (payload.description or "").strip() or None
+        group.updated_at = service._utcnow_naive()
+        session.add(group)
+        await _replace_group_links(
+            session, group.id, knowledge_group_documents, "document_id", payload.document_ids
+        )
+        await _replace_group_links(
+            session,
+            group.id,
+            knowledge_group_faq_entries,
+            "faq_entry_id",
+            payload.faq_entry_ids,
+        )
+        await _replace_group_links(
+            session, group.id, knowledge_group_agents, "agent_id", payload.agent_ids
+        )
+        await session.commit()
+        return (await _group_responses(session, [group]))[0]
+
+    @router.delete("/groups/{group_id}", status_code=status.HTTP_204_NO_CONTENT)
+    async def delete_group(
+        group_id: uuid.UUID, session: AsyncSession = Depends(get_session)
+    ):
+        group = await session.get(KnowledgeGroup, group_id)
+        if group is None:
+            raise HTTPException(status_code=404, detail="Knowledge group not found")
+        await session.delete(group)
+        await session.commit()
+
+    @router.get(
+        "/agents/{agent_id}/groups", response_model=AgentKnowledgeGroupsResponse
+    )
+    async def list_agent_groups(
+        agent_id: uuid.UUID, session: AsyncSession = Depends(get_session)
+    ):
+        agent = await session.get(Agent, agent_id)
+        if agent is None:
+            raise HTTPException(status_code=404, detail="Agent not found")
+        result = await session.exec(
+            select(knowledge_group_agents.c.group_id).where(
+                knowledge_group_agents.c.agent_id == agent_id
+            )
+        )
+        return AgentKnowledgeGroupsResponse(group_ids=list(result.all()))
+
+    @router.put(
+        "/agents/{agent_id}/groups", response_model=AgentKnowledgeGroupsResponse
+    )
+    async def update_agent_groups(
+        agent_id: uuid.UUID,
+        payload: AgentKnowledgeGroupsPayload,
+        session: AsyncSession = Depends(get_session),
+    ):
+        agent = await session.get(Agent, agent_id)
+        if agent is None:
+            raise HTTPException(status_code=404, detail="Agent not found")
+        group_ids = set(payload.group_ids)
+        if group_ids:
+            result = await session.exec(
+                select(KnowledgeGroup.id).where(KnowledgeGroup.id.in_(group_ids))
+            )
+            if set(result.all()) != group_ids:
+                raise HTTPException(status_code=422, detail="One or more groups do not exist")
+        await session.execute(
+            delete(knowledge_group_agents).where(
+                knowledge_group_agents.c.agent_id == agent_id
+            )
+        )
+        unique_group_ids = list(dict.fromkeys(payload.group_ids))
+        if unique_group_ids:
+            await session.execute(
+                insert(knowledge_group_agents),
+                [
+                    {"agent_id": agent_id, "group_id": group_id}
+                    for group_id in unique_group_ids
+                ],
+            )
+        await session.commit()
+        return AgentKnowledgeGroupsResponse(group_ids=unique_group_ids)
 
     @router.post(
         "/documents",

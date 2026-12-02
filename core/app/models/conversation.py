@@ -40,6 +40,14 @@ class Conversation(SQLModel, table=True):
     # agent turn. A real indexed column, never a JSONB flag.
     mode: str = Field(default="agent", max_length=8, nullable=False, index=True)
 
+    # Agent policy/tools and response persona are selected independently.
+    agent_id: uuid.UUID | None = Field(
+        default=None, foreign_key="agents.id", nullable=True, index=True
+    )
+    persona_id: uuid.UUID | None = Field(
+        default=None, foreign_key="personas.id", nullable=True, index=True
+    )
+
     # Orchestrator state (LangGraph) — opaque to everything but the orchestrator
     conversation_state: dict = Field(
         default_factory=dict,

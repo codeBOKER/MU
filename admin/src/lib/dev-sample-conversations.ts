@@ -3,11 +3,13 @@ import type { OperatorMessagePayload } from "@/hooks/useContacts"
 import type {
   ContactDetail,
   ContactListItem,
+  Agent,
   ConversationMode,
   Lead,
   MemoryItem,
   MessageItem,
   ModeResponse,
+  Persona,
   Paginated,
   PaginationParams,
 } from "@/types/api"
@@ -146,6 +148,8 @@ function buildContact(seed: SampleSeed, messages: MessageItem[]): ContactListIte
     handoff_reason: seed.handoff_reason,
     handoff_at: seed.handoff_reason ? ago(20) : null,
     last_inbound_at: lastInbound?.created_at ?? null,
+    persona_id: "sample-persona-default",
+    persona_name: "Helpful assistant",
   }
 }
 
@@ -163,6 +167,12 @@ function buildDetail(seed: SampleSeed, contact: ContactListItem): ContactDetail 
     handoff_reason: contact.handoff_reason,
     handoff_at: contact.handoff_at,
     last_inbound_at: contact.last_inbound_at,
+    persona_id: contact.persona_id,
+    persona_name: contact.persona_name,
+    agent_id: "sample-agent-support",
+    agent_name: "Customer support",
+    agent_instructions: "Answer from approved customer support information.\nAsk for a human when the case needs account access.",
+    agent_tools: ["faq_search", "search_documents", "human_handoff"],
   }
 }
 
@@ -281,6 +291,81 @@ export function setSampleMode(contactId: string, mode: ConversationMode): ModeRe
     detail.handoff_reason = contact?.handoff_reason ?? null
   }
   return { mode }
+}
+
+export function listSamplePersonas(): Persona[] {
+  return [
+    {
+      id: "sample-persona-default",
+      name: "Helpful assistant",
+      style_prompt: "Be warm and concise.",
+      is_default: true,
+      created_at: ago(60 * 24 * 7),
+      updated_at: ago(0),
+    },
+    {
+      id: "sample-persona-sales",
+      name: "Sales guide",
+      style_prompt: "Be consultative and clear.",
+      is_default: false,
+      created_at: ago(60 * 24 * 7),
+      updated_at: ago(0),
+    },
+  ]
+}
+
+export function listSampleAgents(): Agent[] {
+  return [
+    {
+      id: "sample-agent-support",
+      name: "Customer support",
+      instructions: "Answer from approved customer support information.\nAsk for a human when the case needs account access.",
+      enabled_tools: { faq_search: true, search_documents: true, human_handoff: true },
+      tool_config: {},
+      is_default: true,
+      created_at: ago(60 * 24 * 7),
+      updated_at: ago(0),
+    },
+    {
+      id: "sample-agent-sales",
+      name: "Sales assistant",
+      instructions: "Answer product questions. Do not promise discounts or delivery dates.",
+      enabled_tools: { faq_search: true, lead_capture: true },
+      tool_config: {},
+      is_default: false,
+      created_at: ago(60 * 24 * 7),
+      updated_at: ago(0),
+    },
+  ]
+}
+
+export function setSamplePersona(contactId: string, personaId: string) {
+  const persona = listSamplePersonas().find((item) => item.id === personaId)
+  if (!persona) return null
+  const detail = details[contactId]
+  const contact = findContact(contactId)
+  if (detail) {
+    detail.persona_id = persona.id
+    detail.persona_name = persona.name
+  }
+  if (contact) {
+    contact.persona_id = persona.id
+    contact.persona_name = persona.name
+  }
+  return { persona_id: persona.id, persona_name: persona.name }
+}
+
+export function setSampleAgent(contactId: string, agentId: string) {
+  const agent = listSampleAgents().find((item) => item.id === agentId)
+  const detail = details[contactId]
+  if (!agent || !detail) return null
+  detail.agent_id = agent.id
+  detail.agent_name = agent.name
+  detail.agent_instructions = agent.instructions
+  detail.agent_tools = Object.entries(agent.enabled_tools)
+    .filter(([, enabled]) => enabled)
+    .map(([name]) => name)
+  return { agent_id: agent.id, agent_name: agent.name }
 }
 
 export function sendSampleMessage(

@@ -28,11 +28,13 @@ export function useUpdateAgentConfig() {
   })
 }
 
-export function useToolRegistry() {
+export function useToolRegistry(agentId?: string) {
   return useQuery({
-    queryKey: ["tools"],
+    queryKey: ["tools", agentId],
     queryFn: async () => {
-      const { data } = await apiClient.get<ToolRegistryResponse>("/admin/tools")
+      const { data } = await apiClient.get<ToolRegistryResponse>("/admin/tools", {
+        params: agentId ? { agent_id: agentId } : undefined,
+      })
       return data
     },
   })

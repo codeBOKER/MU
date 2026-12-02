@@ -19,7 +19,8 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.core import storage
 from app.core.dependencies import CurrentAdmin
 from app.db.session import get_session
-from app.models import Contact, Conversation, Memory, Message
+from app.models import Contact, Conversation, Memory, Message, Persona
+from app.modules import registry
 from app.schemas.admin_contacts import (
     ContactDetail,
     ContactListItem,
@@ -33,7 +34,20 @@ from app.schemas.admin_contacts import (
     ModeUpdateRequest,
     OperatorMessageCreate,
 )
+from app.schemas.admin_agents import (
+    AgentAssignmentRequest,
+    AgentAssignmentResponse,
+    PersonaAssignmentRequest,
+    PersonaAssignmentResponse,
+)
 from app.services import channel_send
+from app.services.agent_service import (
+    get_contact_setup,
+    get_default_agent,
+    get_default_persona,
+    set_conversation_agent,
+    set_conversation_persona,
+)
 from app.services.ingest_service import get_or_create_conversation
 
 logger = logging.getLogger(__name__)
@@ -157,6 +171,19 @@ async def list_contacts(
     conv_by_contact = {
         contact.id: conversation for contact, conversation in rows if conversation
     }
+    default_persona = await get_default_persona(session)
+    persona_ids = {
+        conversation.persona_id
+        for conversation in conv_by_contact.values()
+        if conversation.persona_id
+    }
+    persona_ids.add(default_persona.id)
+    persona_names = {
+        persona.id: persona.name
+        for persona in (
+            await session.exec(select(Persona).where(Persona.id.in_(persona_ids)))
+        ).all()
+    }
 
     # Message counts + last message + last inbound (three queries, no N+1)
     counts: dict[uuid.UUID, int] = {}
@@ -210,6 +237,10 @@ async def list_contacts(
                 handoff_reason=handoff_reason,
                 handoff_at=handoff_at,
                 last_inbound_at=last_inbound.get(conv_id) if conv_id else None,
+                persona_id=(conversation.persona_id if conversation and conversation.persona_id else default_persona.id),
+                persona_name=persona_names.get(
+                    conversation.persona_id if conversation and conversation.persona_id else default_persona.id
+                ),
             )
         )
 
@@ -230,6 +261,12 @@ async def get_contact(
     last_inbound = (
         await _last_inbound_by_conv(session, [conversation.id]) if conversation else {}
     )
+    agent, persona = await get_contact_setup(session, conversation)
+    agent_tools = [
+        tool.name
+        for tool in registry.get_tools()
+        if (agent.enabled_tools or {}).get(tool.name, True)
+    ]
     return ContactDetail(
         id=contact.id,
         channel=contact.channel,
@@ -243,7 +280,43 @@ async def get_contact(
         handoff_reason=handoff_reason,
         handoff_at=handoff_at,
         last_inbound_at=last_inbound.get(conversation.id) if conversation else None,
+        persona_id=persona.id,
+        persona_name=persona.name,
+        agent_id=agent.id,
+        agent_name=agent.name,
+        agent_instructions=agent.instructions,
+        agent_tools=agent_tools,
     )
+
+
+@router.put("/{contact_id}/persona", response_model=PersonaAssignmentResponse)
+async def set_contact_persona(
+    contact_id: uuid.UUID,
+    payload: PersonaAssignmentRequest,
+    session: AsyncSession = Depends(get_session),
+):
+    await _get_contact_or_404(session, contact_id)
+    conversation = await get_or_create_conversation(session, contact_id)
+    persona = await set_conversation_persona(session, conversation, payload.persona_id)
+    if persona is None:
+        raise HTTPException(status_code=404, detail="Persona not found")
+    await session.commit()
+    return PersonaAssignmentResponse(persona_id=persona.id, persona_name=persona.name)
+
+
+@router.put("/{contact_id}/agent", response_model=AgentAssignmentResponse)
+async def set_contact_agent(
+    contact_id: uuid.UUID,
+    payload: AgentAssignmentRequest,
+    session: AsyncSession = Depends(get_session),
+):
+    await _get_contact_or_404(session, contact_id)
+    conversation = await get_or_create_conversation(session, contact_id)
+    agent = await set_conversation_agent(session, conversation, payload.agent_id)
+    if agent is None:
+        raise HTTPException(status_code=404, detail="Agent not found")
+    await session.commit()
+    return AgentAssignmentResponse(agent_id=agent.id, agent_name=agent.name)
 
 
 @router.put("/{contact_id}/mode", response_model=ModeResponse)
@@ -260,6 +333,10 @@ async def set_mode(
     """
     await _get_contact_or_404(session, contact_id)
     conversation = await get_or_create_conversation(session, contact_id)
+    if conversation.persona_id is None:
+        conversation.persona_id = (await get_default_persona(session)).id
+    if conversation.agent_id is None:
+        conversation.agent_id = (await get_default_agent(session)).id
     conversation.mode = payload.mode
     if payload.mode == "agent" and "handoff" in conversation.conversation_state:
         handoff = {

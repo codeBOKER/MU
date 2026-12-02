@@ -34,6 +34,8 @@ class ContactListItem(BaseModel):
     handoff_at: str | None = None  # ISO string straight from the audit JSONB
     # The 24h-window anchor (channel-specific advisory, computed client-side)
     last_inbound_at: datetime | None = None
+    persona_id: uuid.UUID | None = None
+    persona_name: str | None = None
 
 
 class ContactListResponse(BaseModel):
@@ -54,6 +56,12 @@ class ContactDetail(BaseModel):
     handoff_reason: str | None = None
     handoff_at: str | None = None
     last_inbound_at: datetime | None = None
+    persona_id: uuid.UUID | None = None
+    persona_name: str | None = None
+    agent_id: uuid.UUID | None = None
+    agent_name: str | None = None
+    agent_instructions: str | None = None
+    agent_tools: list[str] = Field(default_factory=list)
 
 
 class ModeUpdateRequest(BaseModel):

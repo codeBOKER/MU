@@ -1,4 +1,4 @@
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { isAxiosError } from "axios"
 import { toast } from "sonner"
@@ -33,6 +33,8 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog"
+import { KnowledgeGroupsPanel } from "@/components/knowledge/KnowledgeGroupsPanel"
+import { useAgents } from "@/hooks/useAgents"
 
 // `uploading` exists only in the browser, while the POST is in flight
 type RowStatus = KnowledgeDocumentStatus | "uploading"
@@ -146,7 +148,15 @@ function SearchPreview() {
   const { t } = useTranslation()
   const [input, setInput] = useState("")
   const [query, setQuery] = useState("")
-  const { data: hits, isFetching } = useKnowledgeSearch(query)
+  const [agentId, setAgentId] = useState("")
+  const { data: agents = [] } = useAgents()
+  const { data: hits, isFetching } = useKnowledgeSearch(query, agentId || undefined)
+
+  useEffect(() => {
+    if (!agentId && agents.length) {
+      setAgentId(agents.find((agent) => agent.is_default)?.id ?? agents[0].id)
+    }
+  }, [agentId, agents])
 
   return (
     <Card>
@@ -156,7 +166,7 @@ function SearchPreview() {
       </CardHeader>
       <CardContent className="space-y-4">
         <form
-          className="flex gap-2"
+          className="flex flex-col gap-2 sm:flex-row"
           onSubmit={(e) => {
             e.preventDefault()
             setQuery(input)
@@ -167,6 +177,20 @@ function SearchPreview() {
             onChange={(e) => setInput(e.target.value)}
             placeholder={t("knowledge.preview.placeholder")}
           />
+          <label className="sr-only" htmlFor="knowledge-preview-agent">
+            {t("knowledge.preview.agent")}
+          </label>
+          <select
+            id="knowledge-preview-agent"
+            value={agentId}
+            onChange={(event) => setAgentId(event.target.value)}
+            disabled={!agents.length}
+            className="h-10 rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          >
+            {agents.map((agent) => (
+              <option key={agent.id} value={agent.id}>{agent.name}</option>
+            ))}
+          </select>
           <Button type="submit" disabled={isFetching || input.trim() === ""}>
             <Search className="me-2 h-4 w-4" />
             {t("knowledge.preview.run")}
@@ -280,6 +304,8 @@ export function KnowledgeBasePage() {
       </div>
 
       <Dropzone onFiles={handleFiles} disabled={isUploading} />
+
+      <KnowledgeGroupsPanel />
 
       <Card>
         <CardContent className="pt-6">

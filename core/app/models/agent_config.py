@@ -1,8 +1,8 @@
-"""Agent configuration — the DB-editable knobs behind the orchestrator.
+"""Legacy singleton configuration retained for upgrade compatibility.
 
-Singleton table (HALA = one project per deployment, §4): the system prompt
-the operator edits from the admin (Sprint 5), which tools are enabled, and
-per-module settings. Migration 003 seeds the default row.
+New runtime turns use the named Agent and Persona records. This table remains
+so older deployments and clients can migrate without losing their prompt or
+tool settings; migration 011 copies its values into the default agent/persona.
 """
 
 import uuid

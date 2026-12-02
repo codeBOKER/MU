@@ -70,8 +70,8 @@ Core log details.
 ## The agent
 
 `POST /ingest` runs a real LangGraph turn (LangChain v1 `create_agent`):
-DB-editable system prompt (`agent_config`, editable in the admin panel) + conversation
-history + long-term memories (pgvector) + the current message — multimodal
+Conversation-selected agent policy/tool permissions and persona style +
+conversation history + long-term memories (pgvector) + the current message — multimodal
 (image/audio content blocks) when the configured model supports it.
 
 **LLM provider profiles with failover** are configured in
@@ -167,7 +167,7 @@ module = MyModule()
 
 Tools access the DB session / contact / conversation / config through
 `runtime: ToolRuntime[TurnContext]` (`app/services/agent_context.py`).
-Disable any tool at runtime via `agent_config.enabled_tools`
+Disable any tool at runtime per agent via `agents.enabled_tools`
 (`{"my_tool": false}`); tool exceptions become error `ToolMessage`s — the
 graph never crashes.
 
@@ -176,7 +176,7 @@ Beyond tools, a module can contribute **its own tables**
 the test conftest so they reach the metadata), **admin endpoints**
 (`register_admin_routes()` — mounted JWT-protected under
 `/admin/modules/<name>`) and **typed config knobs** (`config_schema()` →
-stored in `agent_config.tool_config` under the module's `config_key`,
+stored in `agents.tool_config` under the module's `config_key`,
 auto-rendered as a settings form in the admin panel). Keep config schemas
 **flat** (str/int/float/bool fields only) — that's what the form renderer
 understands.
@@ -208,17 +208,19 @@ Full walkthrough: parent repo `docs/design/module-example-commercial-locations.m
 JWT-protected endpoints backing the [admin panel](../admin/README.md)
 (everything an operator changes takes effect on the agent's **next turn** — no redeploy):
 
-- `GET/PUT /admin/config` — the `agent_config` singleton: system prompt,
-  per-tool enable map (`enabled_tools`, missing key = enabled) and module
-  settings (`tool_config`). Writes are validated against the registry: unknown
-  tool names and schema-violating values are rejected with 422.
-- `GET /admin/tools` — the tool registry: every module with its tools, enable
-  state, `config_key` and JSON Schema (feeds the admin's auto-forms).
+- `GET/POST/PUT/DELETE /admin/agents` — agent policies, per-tool enable map
+  (`enabled_tools`, missing key = enabled) and module settings (`tool_config`).
+  Writes are validated against the registry and module schemas.
+- `GET/POST/PUT/DELETE /admin/personas` — response styles independent of agents.
+- `GET /admin/tools?agent_id=...` — tool registry with the selected agent's
+  enable state, `config_key` and JSON Schema (feeds the admin's auto-forms).
 - `GET /admin/contacts` (+`/{id}`, `/{id}/messages`, `/{id}/memories`) —
   conversation inspection. Embeddings and media payloads are never
   serialized (messages carry a `has_media` boolean instead). The list grows
-  inbox metadata (ADR-004): `mode`, handoff reason, `last_inbound_at`,
-  a `?mode=human` filter and attention-first ordering.
+  inbox metadata (ADR-004): `mode`, handoff reason, `last_inbound_at`, and persona.
+- `PUT /admin/contacts/{id}/agent` and `/admin/contacts/{id}/persona` — assign
+  an agent and persona independently. The contacts list includes a `?mode=human`
+  filter and attention-first ordering.
 - `PUT /admin/contacts/{id}/mode` — take over (`human`) / resume the bot
   (`agent`); `POST /admin/contacts/{id}/messages` — operator reply pushed
   through the channel gateway's `/send` (409 in agent mode; send-then-persist,

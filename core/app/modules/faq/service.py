@@ -7,6 +7,7 @@ backfills them later.
 
 import logging
 from datetime import datetime, timezone
+import uuid
 
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -87,6 +88,7 @@ async def search(
     *,
     top_k: int = 4,
     min_similarity: float = 0.5,
+    agent_id: uuid.UUID | None = None,
 ) -> list[tuple[FaqEntry, float]]:
     """Top-k entries with cosine similarity >= min_similarity, best first."""
     vector = await _try_embed(query)
@@ -95,20 +97,52 @@ async def search(
 
     distance = cosine_distance(FaqEntry.embedding, vector)
     max_distance = 1.0 - min_similarity
-    result = await session.exec(
-        select(FaqEntry, distance.label("distance"))
-        .where(FaqEntry.embedding.is_not(None), distance <= max_distance)
-        .order_by(distance)
-        .limit(top_k)
+    statement = select(FaqEntry, distance.label("distance")).where(
+        FaqEntry.embedding.is_not(None), distance <= max_distance
     )
+    if agent_id is not None:
+        # Imported lazily to keep the FAQ module independent during discovery.
+        from app.modules.knowledge.models import (
+            knowledge_group_agents,
+            knowledge_group_faq_entries,
+        )
+
+        visible_entries = (
+            select(knowledge_group_faq_entries.c.faq_entry_id)
+            .join(
+                knowledge_group_agents,
+                knowledge_group_agents.c.group_id
+                == knowledge_group_faq_entries.c.group_id,
+            )
+            .where(knowledge_group_agents.c.agent_id == agent_id)
+        )
+        statement = statement.where(FaqEntry.id.in_(visible_entries))
+    result = await session.exec(statement.order_by(distance).limit(top_k))
     return [(entry, 1.0 - dist) for entry, dist in result.all()]
 
 
-async def list_questions(session: AsyncSession) -> list[str]:
+async def list_questions(
+    session: AsyncSession, *, agent_id: uuid.UUID | None = None
+) -> list[str]:
     """Every entry's question (oldest first) — feeds the prompt index (ADR-012)."""
-    result = await session.exec(
-        select(FaqEntry.question).order_by(FaqEntry.created_at)
-    )
+    statement = select(FaqEntry.question)
+    if agent_id is not None:
+        from app.modules.knowledge.models import (
+            knowledge_group_agents,
+            knowledge_group_faq_entries,
+        )
+
+        visible_entries = (
+            select(knowledge_group_faq_entries.c.faq_entry_id)
+            .join(
+                knowledge_group_agents,
+                knowledge_group_agents.c.group_id
+                == knowledge_group_faq_entries.c.group_id,
+            )
+            .where(knowledge_group_agents.c.agent_id == agent_id)
+        )
+        statement = statement.where(FaqEntry.id.in_(visible_entries))
+    result = await session.exec(statement.order_by(FaqEntry.created_at))
     return list(result.all())
 
 

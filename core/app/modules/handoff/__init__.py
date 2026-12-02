@@ -27,7 +27,7 @@ logger = logging.getLogger(__name__)
 
 
 class LeadCaptureConfig(BaseModel):
-    """Knobs surfaced in the admin panel (agent_config.tool_config['lead_capture'])."""
+    """Knobs surfaced in the admin panel (agents.tool_config['lead_capture'])."""
 
     require_email: bool = Field(
         default=True, description="Require an email address before saving a lead"
@@ -168,7 +168,7 @@ class HandoffModule:
     """Human handoff (mode flip + notify) + lead capture (leads table)."""
 
     name = "handoff"
-    config_key = "lead_capture"  # where the knobs live in agent_config.tool_config
+    config_key = "lead_capture"  # where the knobs live in agents.tool_config
 
     def register_tools(self):
         return [human_handoff, lead_capture]

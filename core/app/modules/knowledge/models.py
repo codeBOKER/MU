@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import Column, ForeignKey, Text, Uuid
+from sqlalchemy import Column, ForeignKey, Table, Text, Uuid
 from sqlmodel import Field, SQLModel
 
 from app.core.config import settings
@@ -25,6 +25,73 @@ STATUS_ERROR = "error"
 
 def _utcnow_naive() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+class KnowledgeGroup(SQLModel, table=True):
+    """A reusable, agent-scoped collection of documents and FAQ entries."""
+
+    __tablename__ = "knowledge_groups"
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    name: str = Field(max_length=120, nullable=False, index=True)
+    description: str | None = Field(default=None, sa_column=Column(Text, nullable=True))
+    created_at: datetime = Field(default_factory=_utcnow_naive, nullable=False)
+    updated_at: datetime = Field(default_factory=_utcnow_naive, nullable=False)
+
+
+knowledge_group_documents = Table(
+    "knowledge_group_documents",
+    SQLModel.metadata,
+    Column(
+        "group_id",
+        Uuid,
+        ForeignKey("knowledge_groups.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    Column(
+        "document_id",
+        Uuid,
+        ForeignKey("documents.id", ondelete="CASCADE"),
+        primary_key=True,
+        index=True,
+    ),
+)
+
+knowledge_group_faq_entries = Table(
+    "knowledge_group_faq_entries",
+    SQLModel.metadata,
+    Column(
+        "group_id",
+        Uuid,
+        ForeignKey("knowledge_groups.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    Column(
+        "faq_entry_id",
+        Uuid,
+        ForeignKey("faq_entries.id", ondelete="CASCADE"),
+        primary_key=True,
+        index=True,
+    ),
+)
+
+knowledge_group_agents = Table(
+    "knowledge_group_agents",
+    SQLModel.metadata,
+    Column(
+        "group_id",
+        Uuid,
+        ForeignKey("knowledge_groups.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    Column(
+        "agent_id",
+        Uuid,
+        ForeignKey("agents.id", ondelete="CASCADE"),
+        primary_key=True,
+        index=True,
+    ),
+)
 
 
 class Document(SQLModel, table=True):

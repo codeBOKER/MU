@@ -2,7 +2,6 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import {
   BarChart2,
-  Bot,
   Brain,
   Building2,
   Check,
@@ -19,13 +18,13 @@ import {
   Phone,
   Plus,
   Trash2,
-  User,
   Wrench,
   X,
 } from "lucide-react"
 import type { ContactDetail } from "@/types/api"
-import { useAdminAuth } from "@/hooks/useAdminAuth"
-import { useContactMemories, useSetMode } from "@/hooks/useContacts"
+import { useContactMemories, useSetAgent, useSetPersona } from "@/hooks/useContacts"
+import { useAgents } from "@/hooks/useAgents"
+import { usePersonas } from "@/hooks/usePersonas"
 import { useLeads } from "@/hooks/useLeads"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
@@ -48,10 +47,12 @@ export function ContactDetailsSidebar({
   onClose,
 }: ContactDetailsSidebarProps) {
   const { t, i18n } = useTranslation()
-  const { data: admin } = useAdminAuth()
   const { data: memories } = useContactMemories(contact.id)
   const { data: leads } = useLeads({ contact_id: contact.id })
-  const setMode = useSetMode(contact.id)
+  const { data: agents } = useAgents()
+  const { data: personas } = usePersonas()
+  const setAgent = useSetAgent(contact.id)
+  const setPersona = useSetPersona(contact.id)
 
   const lead = leads?.items?.[0]
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
@@ -61,7 +62,6 @@ export function ContactDetailsSidebar({
   const [macrosOpen, setMacrosOpen] = useState(false)
   const [labels, setLabels] = useState<string[]>(["login-issue", "support"])
 
-  const isHuman = contact.mode === "human"
   const initials = getInitials(contact.display_name ?? contact.external_id)
 
   const copyToClipboard = (text: string, key: string) => {
@@ -81,8 +81,7 @@ export function ContactDetailsSidebar({
     }
   }
 
-  const operatorName = admin?.full_name || "Riley Brooks"
-  const operatorInitials = getInitials(operatorName)
+  const selectedAgent = agents?.find((agent) => agent.id === contact.agent_id)
 
   return (
     <div className="flex h-full w-full flex-col border-s border-border bg-card overflow-y-auto">
@@ -260,65 +259,87 @@ export function ContactDetailsSidebar({
 
           {actionsOpen && (
             <div className="mt-3 space-y-3.5 text-xs">
-              {/* Assigned Agent */}
               <div>
-                <label className="block text-[11px] font-medium text-muted-foreground mb-1">
-                  {t("conversations.assignedAgent")}
+                <label className="mb-1 block text-[11px] font-medium text-muted-foreground">
+                  {t("conversations.agent")}
                 </label>
-                <div className="flex items-center justify-between rounded-lg border border-border bg-background p-2 shadow-2xs">
-                  <div className="flex items-center gap-2">
-                    <Avatar className="h-5 w-5">
-                      <AvatarFallback className="bg-primary text-primary-foreground text-[9px] font-bold">
-                        {operatorInitials}
-                      </AvatarFallback>
-                    </Avatar>
-                    <span className="font-medium text-foreground">{operatorName}</span>
-                  </div>
-                  <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
-                </div>
+                <ul className="overflow-hidden rounded-lg border border-border bg-background shadow-2xs">
+                  {agents?.map((agent) => (
+                    <li key={agent.id}>
+                      <button
+                        type="button"
+                        aria-pressed={agent.id === contact.agent_id}
+                        disabled={setAgent.isPending}
+                        onClick={() => setAgent.mutate(agent.id)}
+                        className={cn(
+                          "flex w-full items-center justify-between gap-2 px-2.5 py-2 text-start transition-colors hover:bg-muted/50",
+                          agent.id === contact.agent_id && "bg-primary/10 text-foreground"
+                        )}
+                      >
+                        <span className="min-w-0 truncate font-medium">{agent.name}</span>
+                        {agent.id === contact.agent_id && (
+                          <Check className="h-3.5 w-3.5 shrink-0 text-primary" />
+                        )}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
               </div>
 
-              {/* Assigned Team */}
               <div>
-                <label className="block text-[11px] font-medium text-muted-foreground mb-1">
-                  {t("conversations.assignedTeam")}
+                <label className="mb-1 block text-[11px] font-medium text-muted-foreground">
+                  {t("conversations.persona")}
                 </label>
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <button
-                      type="button"
-                      disabled={setMode.isPending}
-                      className="flex w-full items-center justify-between rounded-lg border border-border bg-background p-2 text-start transition-colors hover:bg-muted/50 shadow-2xs"
-                    >
-                      <div className="flex items-center gap-2">
-                        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-success/15 text-success text-[10px] font-bold">
-                          {isHuman ? "H" : "T"}
-                        </span>
-                        <Wrench className="h-3.5 w-3.5 text-muted-foreground" />
-                        <span className="font-medium text-foreground lowercase">
-                          {isHuman ? t("conversations.humanOperator") : "technical support"}
-                        </span>
-                      </div>
-                      <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
-                    </button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-52">
-                    <DropdownMenuItem
-                      onClick={() => setMode.mutate("human")}
-                      className="gap-2 text-xs"
-                    >
-                      <User className="h-4 w-4 text-primary" />
-                      <span>{t("conversations.humanOperator")}</span>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      onClick={() => setMode.mutate("agent")}
-                      className="gap-2 text-xs"
-                    >
-                      <Bot className="h-4 w-4 text-brand" />
-                      <span>{t("conversations.botAgent")}</span>
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                <ul className="overflow-hidden rounded-lg border border-border bg-background shadow-2xs">
+                  {personas?.map((persona) => (
+                    <li key={persona.id}>
+                      <button
+                        type="button"
+                        aria-pressed={persona.id === contact.persona_id}
+                        disabled={setPersona.isPending}
+                        onClick={() => setPersona.mutate(persona.id)}
+                        className={cn(
+                          "flex w-full items-center justify-between gap-2 px-2.5 py-2 text-start transition-colors hover:bg-muted/50",
+                          persona.id === contact.persona_id && "bg-primary/10 text-foreground"
+                        )}
+                      >
+                        <span className="min-w-0 truncate font-medium">{persona.name}</span>
+                        {persona.id === contact.persona_id && (
+                          <Check className="h-3.5 w-3.5 shrink-0 text-primary" />
+                        )}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[11px] font-medium text-muted-foreground">
+                  {t("conversations.aboutAgent")}
+                </label>
+                <div className="rounded-lg border border-border bg-background p-2.5 shadow-2xs">
+                  <p className="font-medium text-foreground">
+                    {selectedAgent?.name ?? contact.agent_name ?? t("common.loading")}
+                  </p>
+                  <ul className="mt-2 list-disc space-y-1 ps-4 text-muted-foreground">
+                    {(selectedAgent?.instructions ?? contact.agent_instructions ?? "")
+                      .split("\n")
+                      .map((line) => line.replace(/^[-*]\s*/, "").trim())
+                      .filter(Boolean)
+                      .map((rule, index) => (
+                        <li key={`rule-${index}`}>{rule}</li>
+                      ))}
+                    {contact.agent_tools.map((tool) => (
+                      <li key={tool} className="flex items-center gap-1.5">
+                        <Wrench className="h-3 w-3 shrink-0" />
+                        <code className="truncate">{tool}</code>
+                      </li>
+                    ))}
+                    {!(selectedAgent?.instructions ?? contact.agent_instructions) && !contact.agent_tools.length && (
+                      <li>{t("conversations.noAgentTools")}</li>
+                    )}
+                  </ul>
+                </div>
               </div>
 
               {/* Priority */}

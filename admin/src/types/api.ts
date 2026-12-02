@@ -30,6 +30,38 @@ export interface AgentConfigUpdate {
   tool_config?: Record<string, Record<string, unknown>>
 }
 
+export interface Agent {
+  id: string
+  name: string
+  instructions: string
+  enabled_tools: Record<string, boolean>
+  tool_config: Record<string, Record<string, unknown>>
+  is_default: boolean
+  created_at: string
+  updated_at: string
+}
+
+export interface AgentPayload {
+  name?: string
+  instructions?: string
+  enabled_tools?: Record<string, boolean>
+  tool_config?: Record<string, Record<string, unknown>>
+}
+
+export interface Persona {
+  id: string
+  name: string
+  style_prompt: string
+  is_default: boolean
+  created_at: string
+  updated_at: string
+}
+
+export interface PersonaPayload {
+  name: string
+  style_prompt: string
+}
+
 // --- Tool registry (/admin/tools) ---
 export interface ToolInfo {
   name: string
@@ -179,6 +211,29 @@ export interface KnowledgeSearchHit {
   similarity: number
 }
 
+export interface KnowledgeGroup {
+  id: string
+  name: string
+  description: string | null
+  document_ids: string[]
+  faq_entry_ids: string[]
+  agent_ids: string[]
+  created_at: string
+  updated_at: string
+}
+
+export interface KnowledgeGroupPayload {
+  name: string
+  description: string | null
+  document_ids: string[]
+  faq_entry_ids: string[]
+  agent_ids: string[]
+}
+
+export interface AgentKnowledgeGroupsResponse {
+  group_ids: string[]
+}
+
 // --- Conversation inspection (/admin/contacts) ---
 export interface LastMessagePreview {
   direction: "in" | "out"
@@ -205,6 +260,8 @@ export interface ContactListItem {
   handoff_at: string | null
   // Anchor for WhatsApp's 24h customer-service window (computed client-side)
   last_inbound_at: string | null
+  persona_id: string | null
+  persona_name: string | null
 }
 
 export interface ContactDetail {
@@ -220,10 +277,26 @@ export interface ContactDetail {
   handoff_reason: string | null
   handoff_at: string | null
   last_inbound_at: string | null
+  persona_id: string | null
+  persona_name: string | null
+  agent_id: string | null
+  agent_name: string | null
+  agent_instructions: string | null
+  agent_tools: string[]
 }
 
 export interface ModeResponse {
   mode: ConversationMode
+}
+
+export interface PersonaAssignmentResponse {
+  persona_id: string
+  persona_name: string
+}
+
+export interface AgentAssignmentResponse {
+  agent_id: string
+  agent_name: string
 }
 
 export interface MessageItem {

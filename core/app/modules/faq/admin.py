@@ -242,6 +242,7 @@ def register(router: APIRouter) -> None:
         q: str,
         top_k: int = 8,
         min_similarity: float = 0.0,
+        agent_id: uuid.UUID | None = None,
         session: AsyncSession = Depends(get_session),
     ):
         """Retrieval preview for operators — what would the agent see?
@@ -251,7 +252,11 @@ def register(router: APIRouter) -> None:
         tuning min_similarity). Embeddings outage degrades to [].
         """
         hits = await service.search(
-            session, q, top_k=top_k, min_similarity=min_similarity
+            session,
+            q,
+            top_k=top_k,
+            min_similarity=min_similarity,
+            agent_id=agent_id,
         )
         return [
             SearchHit(entry=_to_response(entry), similarity=round(similarity, 4))

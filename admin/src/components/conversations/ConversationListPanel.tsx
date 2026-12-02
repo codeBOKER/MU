@@ -346,7 +346,7 @@ export function ConversationListPanel({
                         <span className="truncate max-w-[90px]">
                           {contact.mode === "human"
                             ? t("conversations.humanOperator")
-                            : t("conversations.botAgent")}
+                            : contact.persona_name ?? t("conversations.botAgent")}
                         </span>
                         {contact.mode === "human" && (
                           <BarChart2 className="h-2.5 w-2.5 shrink-0 text-warning" />

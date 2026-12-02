@@ -48,7 +48,11 @@ export function useDeleteDocument() {
     mutationFn: async (id: string) => {
       await apiClient.delete(`${BASE}/documents/${id}`)
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: DOCUMENTS_KEY }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: DOCUMENTS_KEY })
+      queryClient.invalidateQueries({ queryKey: ["knowledge", "groups"] })
+      queryClient.invalidateQueries({ queryKey: ["knowledge", "search"] })
+    },
   })
 }
 
@@ -65,12 +69,12 @@ export function useReprocessDocument() {
   })
 }
 
-export function useKnowledgeSearch(query: string) {
+export function useKnowledgeSearch(query: string, agentId?: string) {
   return useQuery({
-    queryKey: ["knowledge", "search", query],
+    queryKey: ["knowledge", "search", query, agentId],
     queryFn: async () => {
       const { data } = await apiClient.get<KnowledgeSearchHit[]>(`${BASE}/search`, {
-        params: { q: query },
+        params: { q: query, ...(agentId ? { agent_id: agentId } : {}) },
       })
       return data
     },

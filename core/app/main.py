@@ -7,9 +7,11 @@ from fastapi import APIRouter, Depends, FastAPI
 from app.controllers import base, conversations, ingest, waha_webhook
 from app.controllers.admin import (
     auth_router,
+    agents_router,
     config_router,
     contacts_router,
     media_router,
+    personas_router,
     tools_router,
     waha_router,
 )
@@ -143,6 +145,8 @@ app.include_router(auth_router, prefix="/admin/auth", tags=["admin-auth"])
 # inspection. JWT-protected as a whole.
 admin_router = APIRouter(prefix="/admin", dependencies=[Depends(get_current_admin)])
 admin_router.include_router(config_router, prefix="/config", tags=["admin-config"])
+admin_router.include_router(agents_router, prefix="/agents", tags=["admin-agents"])
+admin_router.include_router(personas_router, prefix="/personas", tags=["admin-personas"])
 admin_router.include_router(tools_router, prefix="/tools", tags=["admin-tools"])
 admin_router.include_router(
     contacts_router, prefix="/contacts", tags=["admin-contacts"]

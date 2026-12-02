@@ -28,6 +28,8 @@ from app.modules.knowledge.models import (
     STATUS_READY,
     Document,
     DocumentChunk,
+    knowledge_group_agents,
+    knowledge_group_documents,
 )
 
 logger = logging.getLogger(__name__)
@@ -183,13 +185,23 @@ async def mark_for_reprocess(session: AsyncSession, document: Document) -> None:
     await session.flush()
 
 
-async def list_ready_filenames(session: AsyncSession) -> list[str]:
+async def list_ready_filenames(
+    session: AsyncSession, *, agent_id: uuid.UUID | None = None
+) -> list[str]:
     """Filenames of searchable documents, oldest first (prompt document index)."""
-    result = await session.exec(
-        select(Document.filename)
-        .where(Document.status == STATUS_READY)
-        .order_by(Document.created_at)
-    )
+    statement = select(Document.filename).where(Document.status == STATUS_READY)
+    if agent_id is not None:
+        visible_documents = (
+            select(knowledge_group_documents.c.document_id)
+            .join(
+                knowledge_group_agents,
+                knowledge_group_agents.c.group_id
+                == knowledge_group_documents.c.group_id,
+            )
+            .where(knowledge_group_agents.c.agent_id == agent_id)
+        )
+        statement = statement.where(Document.id.in_(visible_documents))
+    result = await session.exec(statement.order_by(Document.created_at))
     return list(result.all())
 
 
@@ -199,6 +211,7 @@ async def search(
     *,
     top_k: int = 4,
     min_similarity: float = 0.5,
+    agent_id: uuid.UUID | None = None,
 ) -> list[tuple[DocumentChunk, Document, float]]:
     """Top-k chunks of `ready` documents with similarity >= floor, best first."""
     try:
@@ -211,7 +224,7 @@ async def search(
 
     distance = cosine_distance(DocumentChunk.embedding, vector)
     max_distance = 1.0 - min_similarity
-    result = await session.exec(
+    statement = (
         select(DocumentChunk, Document, distance.label("distance"))
         .join(Document, Document.id == DocumentChunk.document_id)
         .where(
@@ -219,7 +232,17 @@ async def search(
             DocumentChunk.embedding.is_not(None),
             distance <= max_distance,
         )
-        .order_by(distance)
-        .limit(top_k)
     )
+    if agent_id is not None:
+        visible_documents = (
+            select(knowledge_group_documents.c.document_id)
+            .join(
+                knowledge_group_agents,
+                knowledge_group_agents.c.group_id
+                == knowledge_group_documents.c.group_id,
+            )
+            .where(knowledge_group_agents.c.agent_id == agent_id)
+        )
+        statement = statement.where(Document.id.in_(visible_documents))
+    result = await session.exec(statement.order_by(distance).limit(top_k))
     return [(chunk, document, 1.0 - dist) for chunk, document, dist in result.all()]

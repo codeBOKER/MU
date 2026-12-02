@@ -2,24 +2,22 @@ import { Link, useLocation } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import {
   BookOpen,
+  Bot,
   LayoutDashboard,
   Library,
   MessageSquare,
   Radio,
   Settings,
-  Sparkles,
   UserPlus,
-  Wrench,
 } from "lucide-react"
 import { useContacts } from "@/hooks/useContacts"
 import { cn } from "@/lib/utils"
 
 const navigation = [
   { key: "nav.dashboard", href: "/", icon: LayoutDashboard },
-  { key: "nav.prompt", href: "/prompt", icon: Sparkles },
+  { key: "nav.agentPersonaSetup", href: "/assistant-setup", icon: Bot },
   { key: "nav.faq", href: "/faq", icon: BookOpen },
   { key: "nav.knowledge", href: "/knowledge", icon: Library },
-  { key: "nav.tools", href: "/tools", icon: Wrench },
   { key: "nav.conversations", href: "/conversations", icon: MessageSquare },
   { key: "nav.leads", href: "/leads", icon: UserPlus },
   { key: "nav.channels", href: "/channels", icon: Radio },
@@ -135,6 +133,10 @@ export function Sidebar({
               const isActive =
                 item.href === "/"
                   ? location.pathname === "/"
+                  : item.href === "/assistant-setup"
+                    ? ["/assistant-setup", "/agents", "/personas"].some((path) =>
+                        location.pathname.startsWith(path)
+                      )
                   : location.pathname.startsWith(item.href)
 
               return (

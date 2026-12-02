@@ -12,7 +12,7 @@ import logging
 from langchain.tools import ToolRuntime, tool
 from pydantic import BaseModel, Field
 
-from app.models import AgentConfig
+from app.models import Agent
 from app.modules import registry
 from app.services import agent_config_service
 from app.services.agent_context import TurnContext
@@ -29,7 +29,7 @@ logger = logging.getLogger(__name__)
 
 
 class FaqSearchConfig(BaseModel):
-    """Knobs surfaced in the admin panel (agent_config.tool_config['faq_search'])."""
+    """Knobs surfaced in the admin panel (agents.tool_config['faq_search'])."""
 
     top_k: int = Field(default=4, ge=1, le=20, description="Maximum number of results")
     min_similarity: float = Field(
@@ -53,7 +53,7 @@ class FaqSearchConfig(BaseModel):
     )
 
 
-def _tool_config(config: AgentConfig) -> FaqSearchConfig:
+def _tool_config(config: Agent) -> FaqSearchConfig:
     raw = (config.tool_config or {}).get("faq_search", {})
     try:
         return FaqSearchConfig(**raw)
@@ -84,7 +84,7 @@ HITS_TRY_SIBLING = (
 )
 
 
-def _sibling_on(config: AgentConfig) -> bool:
+def _sibling_on(config: Agent) -> bool:
     sibling = "search_documents"
     return registry.has_tool(sibling) and agent_config_service.tool_enabled(
         config, sibling
@@ -116,6 +116,7 @@ async def faq_search(query: str, runtime: ToolRuntime[TurnContext]) -> str:
         query,
         top_k=config.top_k,
         min_similarity=config.min_similarity,
+        agent_id=ctx.config.id if isinstance(ctx.config, Agent) else None,
     )
     if not hits:
         return NO_RESULTS_TRY_DOCUMENTS if _sibling_on(ctx.config) else NO_RESULTS
@@ -138,7 +139,7 @@ class FaqModule:
     """FAQ knowledge-base: Q&A entries + grounded retrieval."""
 
     name = "faq"
-    config_key = "faq_search"  # where the knobs live in agent_config.tool_config
+    config_key = "faq_search"  # where the knobs live in agents.tool_config
 
     def register_tools(self):
         return [faq_search]
@@ -158,7 +159,12 @@ class FaqModule:
         if not agent_config_service.tool_enabled(context.config, "faq_search"):
             return None  # advertising a disabled tool would misroute the model
 
-        questions = await service.list_questions(context.session)
+        questions = await service.list_questions(
+            context.session,
+            agent_id=(
+                context.config.id if isinstance(context.config, Agent) else None
+            ),
+        )
         if not questions:
             return None
         if len(questions) > config.question_index_max:

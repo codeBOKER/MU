@@ -42,7 +42,11 @@ export function useDeleteFaqEntry() {
     mutationFn: async (id: string) => {
       await apiClient.delete(`${BASE}/entries/${id}`)
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["faq", "entries"] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["faq", "entries"] })
+      queryClient.invalidateQueries({ queryKey: ["knowledge", "groups"] })
+      queryClient.invalidateQueries({ queryKey: ["faq", "search"] })
+    },
   })
 }
 
@@ -57,12 +61,12 @@ export function useReembedAll() {
   })
 }
 
-export function useFaqSearchPreview(query: string) {
+export function useFaqSearchPreview(query: string, agentId?: string) {
   return useQuery({
-    queryKey: ["faq", "search", query],
+    queryKey: ["faq", "search", query, agentId],
     queryFn: async () => {
       const { data } = await apiClient.get<FaqSearchHit[]>(`${BASE}/search`, {
-        params: { q: query },
+        params: { q: query, ...(agentId ? { agent_id: agentId } : {}) },
       })
       return data
     },

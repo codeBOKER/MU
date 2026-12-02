@@ -36,7 +36,7 @@ class ToolModule(Protocol):
     # def register_models(self) -> list[type]: ...          # SQLModel tables + Alembic
     # def register_admin_routes(self, router) -> None: ...  # admin CRUD/config UI backing
     # def config_schema(self) -> type | None: ...           # per-project settings (admin auto-forms)
-    # config_key: str = <name>   # key inside agent_config.tool_config (faq uses "faq_search").
+    # config_key: str = <name>   # key inside agents.tool_config (faq uses "faq_search").
     #                            # Keep config_schema() FLAT (str/int/float/bool fields only) —
     #                            # that's what the admin SchemaForm renders.
     # async def system_prompt_fragment(self, context, query) -> str | None: ...

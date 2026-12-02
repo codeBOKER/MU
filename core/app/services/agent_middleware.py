@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 
 
 class ToolFilterMiddleware(AgentMiddleware):
-    """Only offer the model the tools enabled in agent_config (admin-editable)."""
+    """Only offer the model the tools enabled on the selected agent."""
 
     async def awrap_model_call(self, request: ModelRequest, handler):
         config = request.runtime.context.config

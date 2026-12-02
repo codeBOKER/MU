@@ -16,19 +16,19 @@ import logging
 from langchain.tools import ToolRuntime, tool
 from pydantic import BaseModel, Field
 
-from app.models import AgentConfig
+from app.models import Agent
 from app.modules import registry
 from app.services import agent_config_service
 from app.services.agent_context import TurnContext
 
 # Imported at module level so the tables reach SQLModel.metadata on discover()
-from app.modules.knowledge.models import Document, DocumentChunk
+from app.modules.knowledge.models import Document, DocumentChunk, KnowledgeGroup
 from app.modules.knowledge import service
 
 logger = logging.getLogger(__name__)
 
 class KnowledgeSearchConfig(BaseModel):
-    """Knobs surfaced in the admin panel (agent_config.tool_config['document_search'])."""
+    """Knobs surfaced in the admin panel (agents.tool_config['document_search'])."""
 
     top_k: int = Field(default=4, ge=1, le=20, description="Maximum number of passages")
     min_similarity: float = Field(
@@ -53,7 +53,7 @@ class KnowledgeSearchConfig(BaseModel):
     )
 
 
-def _tool_config(config: AgentConfig) -> KnowledgeSearchConfig:
+def _tool_config(config: Agent) -> KnowledgeSearchConfig:
     raw = (config.tool_config or {}).get("document_search", {})
     try:
         return KnowledgeSearchConfig(**raw)
@@ -83,7 +83,7 @@ HITS_TRY_SIBLING = (
 )
 
 
-def _sibling_on(config: AgentConfig) -> bool:
+def _sibling_on(config: Agent) -> bool:
     sibling = "faq_search"
     return registry.has_tool(sibling) and agent_config_service.tool_enabled(
         config, sibling
@@ -115,6 +115,7 @@ async def search_documents(query: str, runtime: ToolRuntime[TurnContext]) -> str
         query,
         top_k=config.top_k,
         min_similarity=config.min_similarity,
+        agent_id=ctx.config.id if isinstance(ctx.config, Agent) else None,
     )
     if not hits:
         return NO_RESULTS_TRY_FAQ if _sibling_on(ctx.config) else NO_RESULTS
@@ -140,7 +141,7 @@ class KnowledgeModule:
     """Document knowledge base: upload, chunk, embed, search."""
 
     name = "knowledge"
-    config_key = "document_search"  # where the knobs live in agent_config.tool_config
+    config_key = "document_search"  # where the knobs live in agents.tool_config
 
     def register_tools(self):
         return [search_documents]
@@ -159,7 +160,12 @@ class KnowledgeModule:
         if not agent_config_service.tool_enabled(context.config, "search_documents"):
             return None  # advertising a disabled tool would misroute the model
 
-        filenames = await service.list_ready_filenames(context.session)
+        filenames = await service.list_ready_filenames(
+            context.session,
+            agent_id=(
+                context.config.id if isinstance(context.config, Agent) else None
+            ),
+        )
         if not filenames:
             return None
         if len(filenames) > config.document_index_max:
@@ -187,7 +193,7 @@ class KnowledgeModule:
         )
 
     def register_models(self):
-        return [Document, DocumentChunk]
+        return [Document, DocumentChunk, KnowledgeGroup]
 
     def register_admin_routes(self, router):
         from app.modules.knowledge.admin import register

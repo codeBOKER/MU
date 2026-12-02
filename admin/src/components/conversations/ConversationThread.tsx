@@ -4,16 +4,11 @@ import { useTranslation } from "react-i18next"
 import {
   AlertTriangle,
   ArrowLeft,
-  Bot,
   CheckCheck,
-  ChevronDown,
   Flame,
-  Hand,
   Lock,
-  MoreVertical,
   PanelRight,
   PanelRightClose,
-  RotateCcw,
   User,
 } from "lucide-react"
 import type { ContactDetail, MessageItem } from "@/types/api"
@@ -21,12 +16,7 @@ import { useAdminAuth } from "@/hooks/useAdminAuth"
 import { useContactMessages, useSetMode } from "@/hooks/useContacts"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+import { Switch } from "@/components/ui/switch"
 import { MessageMedia } from "@/components/shared/MessageMedia"
 import { ChannelBadge } from "@/components/shared/ChannelBadge"
 import { cn } from "@/lib/utils"
@@ -271,44 +261,15 @@ export function ConversationThread({
             </span>
           )}
 
-          {/* Resolve / Mode Toggle Action */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-8 gap-1.5 rounded-lg text-xs font-medium"
-              >
-                <span>{isHuman ? t("conversations.resolve") : t("conversations.takeOver")}</span>
-                <ChevronDown className="h-3 w-3 text-muted-foreground" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-44">
-              <DropdownMenuItem
-                onClick={() => setMode.mutate(isHuman ? "agent" : "human")}
-                className="gap-2 text-xs"
-              >
-                {isHuman ? (
-                  <>
-                    <Bot className="h-4 w-4 text-brand" />
-                    <span>{t("conversations.resumeBot")}</span>
-                  </>
-                ) : (
-                  <>
-                    <Hand className="h-4 w-4 text-primary" />
-                    <span>{t("conversations.takeOver")}</span>
-                  </>
-                )}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => setMode.mutate("agent")}
-                className="gap-2 text-xs"
-              >
-                <RotateCcw className="h-4 w-4 text-muted-foreground" />
-                <span>{t("conversations.resolve")}</span>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <label className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+            <span>{t("conversations.takeOver")}</span>
+            <Switch
+              checked={isHuman}
+              onCheckedChange={(checked) => setMode.mutate(checked ? "human" : "agent")}
+              disabled={setMode.isPending}
+              aria-label={t("conversations.takeOver")}
+            />
+          </label>
 
           {/* Toggle Right Contact Details Sidebar */}
           <Button
@@ -325,26 +286,6 @@ export function ConversationThread({
             )}
           </Button>
 
-          {/* More Options */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground"
-              >
-                <MoreVertical className="h-4 w-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem
-                onClick={() => setMode.mutate(isHuman ? "agent" : "human")}
-                className="text-xs"
-              >
-                {isHuman ? t("conversations.resumeBot") : t("conversations.takeOver")}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
         </div>
       </div>
 
@@ -477,7 +418,7 @@ export function ConversationThread({
                 <dd className="mt-1 text-foreground">
                   {isHuman
                     ? t("conversations.humanOperator")
-                    : t("conversations.botAgent")}
+                    : contact.persona_name ?? t("conversations.botAgent")}
                 </dd>
               </div>
             </dl>

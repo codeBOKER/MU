@@ -3,7 +3,7 @@
 LangChain v1 `create_agent` gives us the router → ToolNode → respond loop;
 HALA supplies the pieces around it:
 
-- system prompt: DB-editable (agent_config) + module fragments (ADR-012:
+- system prompt: selected agent policy + persona style + module fragments (ADR-012:
   each module may contribute a block per turn — memory publishes retrieved
   facts, faq can publish its question index)
 - history: the conversation's persisted messages (text-only window)
@@ -29,10 +29,10 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.core import storage
 from app.core.config import settings
 from app.core.llm_capabilities import ModelCapabilities, resolve_capabilities
-from app.models import AgentConfig, Conversation, Message
+from app.models import Agent, Conversation, Message, Persona
 from app.modules import registry
 from app.schemas.ingest import InboundMessage, OutboundMessage
-from app.services import agent_config_service, transcription
+from app.services import agent_service, transcription
 from app.services.agent_context import TurnContext
 from app.services.agent_middleware import ToolErrorMiddleware, ToolFilterMiddleware
 
@@ -100,10 +100,13 @@ def _attachments_line(caps: ModelCapabilities) -> str | None:
 
 
 def _system_message(
-    config: AgentConfig, fragments: list[str], caps: ModelCapabilities
+    agent: Agent,
+    persona: Persona,
+    fragments: list[str],
+    caps: ModelCapabilities,
 ) -> SystemMessage:
-    """Base prompt + capability line + module fragments (ADR-012) + date."""
-    parts = [config.system_prompt]
+    """Agent policy + persona style + module fragments (ADR-012) + date."""
+    parts = [part for part in (agent.instructions, persona.style_prompt) if part.strip()]
     attachments = _attachments_line(caps)
     if attachments:
         parts.append(attachments)
@@ -353,7 +356,7 @@ async def run_turn(
 
     `model` overrides the configured LLM (tests inject a scripted fake).
     """
-    config = await agent_config_service.get_config(session)
+    agent, persona = await agent_service.resolve_turn_setup(session, conversation)
     from app.core import llm
 
     voice_route = model is None and inbound.type == "audio" and bool(llm.voice_models())
@@ -367,12 +370,12 @@ async def run_turn(
         session=session,
         contact_id=conversation.contact_id,
         conversation_id=conversation.id,
-        config=config,
+        config=agent,
     )
     fragments = await registry.get_prompt_fragments(context, inbound.text or "")
     current = _current_message(inbound, caps, voice_route=voice_route)
     messages = [
-        _system_message(config, fragments, caps),
+        _system_message(agent, persona, fragments, caps),
         *await _history_messages(session, conversation.id, settings.history_limit),
         current,
     ]
@@ -395,7 +398,7 @@ async def run_turn(
                 context, fallback_inbound.text or ""
             )
             fallback_messages = [
-                _system_message(config, fragments, fallback_caps),
+                _system_message(agent, persona, fragments, fallback_caps),
                 *await _history_messages(
                     session, conversation.id, settings.history_limit
                 ),
@@ -447,13 +450,13 @@ async def run_coalesced_turn(
     history. Prompt fragments (e.g. memory retrieval) are keyed on their
     concatenated text.
     """
-    config = await agent_config_service.get_config(session)
+    agent, persona = await agent_service.resolve_turn_setup(session, conversation)
     query = "\n".join(m.text for m in batch if m.text)
     context = TurnContext(
         session=session,
         contact_id=conversation.contact_id,
         conversation_id=conversation.id,
-        config=config,
+        config=agent,
     )
     fragments = await registry.get_prompt_fragments(context, query)
     from app.core import llm
@@ -472,7 +475,7 @@ async def run_coalesced_turn(
     ]
     current = [_current_message(inbound, caps, voice_route=voice_route) for inbound in prepared]
     messages = [
-        _system_message(config, fragments, caps),
+        _system_message(agent, persona, fragments, caps),
         *await _history_messages(
             session, conversation.id, settings.history_limit, exclude_pending=True
         ),
@@ -502,7 +505,7 @@ async def run_coalesced_turn(
                 context, fallback_query
             )
             fallback_messages = [
-                _system_message(config, fallback_fragments, fallback_caps),
+                _system_message(agent, persona, fallback_fragments, fallback_caps),
                 *await _history_messages(
                     session,
                     conversation.id,
