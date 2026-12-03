@@ -22,6 +22,7 @@ from app.handlers.message_handlers import (  # noqa: E402
 )
 from app.services.core_client import CoreClient  # noqa: E402
 from app.services.sender import SendError, SendRequest, send_canonical  # noqa: E402
+from app.services import calls as call_service  # noqa: E402
 
 logging.basicConfig(
     level=logging.INFO,
@@ -30,16 +31,25 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 core_client: CoreClient | None = None
+livekit_client = None
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    global core_client
+    global core_client, livekit_client
     core_client = CoreClient(base_url=settings.core_url, api_key=settings.internal_api_key)
+    livekit_client = call_service.create_livekit_client()
+    if livekit_client is None:
+        logger.info("WhatsApp live calling is disabled — LiveKit Cloud is not configured")
     logger.info("HALA WhatsApp gateway started — core=%s", settings.core_url)
     yield
     if core_client:
         await core_client.close()
+    await call_service.close_livekit_client(livekit_client)
+
+
+def get_livekit() -> object | None:
+    return livekit_client
 
 
 app = FastAPI(
@@ -114,6 +124,18 @@ async def on_image_message(client: WhatsApp, msg: types.Message):
 @wa.on_callback_button
 async def on_callback_button(client: WhatsApp, cb: types.CallbackButton):
     _dispatch(handle_callback_button(client, cb, get_core()))
+
+
+@wa.on_call_connect(filters.incoming_call)
+async def on_call_connect(client: WhatsApp, call: types.CallConnect):
+    # Meta gets its webhook acknowledgement immediately; accepting the call and
+    # waiting for the LiveKit voice worker happens in a background task.
+    _dispatch(call_service.handle_call_connect(get_livekit(), call))
+
+
+@wa.on_call_terminate
+async def on_call_terminate(client: WhatsApp, call: types.CallTerminate):
+    _dispatch(call_service.handle_call_terminate(get_livekit(), call))
 
 
 @wa.on_message()

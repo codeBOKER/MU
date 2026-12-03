@@ -14,6 +14,13 @@ class Settings(BaseSettings):
     wa_callback_url: str | None = None
     wa_waba_id: str | None = None
 
+    # LiveKit Cloud's WhatsApp Calling connector (Cloud API only).
+    livekit_url: str | None = None
+    livekit_api_key: str | None = None
+    livekit_api_secret: str | None = None
+    livekit_agent_name: str = "hala-whatsapp-voice"
+    wa_calling_api_version: str = "26.0"
+
     # HALA core
     core_url: str = "http://localhost:8090"
     internal_api_key: str = ""
@@ -32,6 +39,12 @@ class Settings(BaseSettings):
 
     # Sentry
     sentry_dsn: str = ""
+
+    @property
+    def livekit_configured(self) -> bool:
+        return bool(
+            self.livekit_url and self.livekit_api_key and self.livekit_api_secret
+        )
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 

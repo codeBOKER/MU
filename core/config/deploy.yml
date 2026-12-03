@@ -44,6 +44,10 @@ env:
     # Add any environment variables referenced by JSON `api_key_env` fields:
     # - GEMINI_API_KEY
     # - GEMINI_BACKUP_API_KEY
+    # --- LiveKit Cloud (WhatsApp Calling connector + voice agent worker) ---
+    # - LIVEKIT_URL
+    # - LIVEKIT_API_KEY
+    # - LIVEKIT_API_SECRET
     # - GROQ_API_KEY
     # - OPENROUTER_API_KEY
     # - OPENAI_API_KEY

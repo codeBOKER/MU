@@ -75,11 +75,19 @@ def _read_provider_config(path: str) -> dict[str, Any] | None:
     for index, profile in enumerate(config["providers"]):
         if not isinstance(profile, dict) or not isinstance(profile.get("provider"), str):
             raise ValueError(f"LLM provider entry {index} must include a provider string")
-        for key in ("models", "voice_models"):
+        for key in ("models", "voice_models", "live_models"):
             models = profile.get(key, [])
             if not isinstance(models, list) or any(not isinstance(m, str) for m in models):
                 raise ValueError(
                     f"LLM provider entry {index} field '{key}' must be an array of strings"
+                )
+            if key == "live_models" and models and profile["provider"] not in (
+                "gemini",
+                "google",
+            ):
+                raise ValueError(
+                    f"LLM provider entry {index} uses live_models, which requires "
+                    "the Gemini Live API provider ('gemini')"
                 )
         litellm_params = profile.get("litellm_params", {})
         if not isinstance(litellm_params, dict):
@@ -219,6 +227,39 @@ def general_models() -> list[str]:
 def voice_models() -> list[str]:
     """Configured native-audio pool, in failover order."""
     return [entry["model"] for entry in _pool_entries("voice_models")]
+
+
+def live_model_entries() -> list[dict[str, str]]:
+    """Gemini Live API deployments, in account failover order.
+
+    Live API models use a stateful WebSocket protocol rather than LiteLLM's
+    chat-completion route, so this pool exposes per-account keys to the
+    realtime voice fallback adapter.
+    """
+    config = provider_config()
+    if config is None:
+        return []
+
+    entries: list[dict[str, str]] = []
+    for profile in config["providers"]:
+        models = profile.get("live_models", [])
+        if not models:
+            continue
+        api_key = _profile_api_key(profile)
+        if not api_key:
+            raise ValueError(
+                f"Gemini Live profile '{profile.get('name', profile['provider'])}' "
+                "requires an API key"
+            )
+        for model in models:
+            entries.append(
+                {
+                    "model": model,
+                    "api_key": api_key,
+                    "profile": profile.get("name", profile["provider"]),
+                }
+            )
+    return entries
 
 
 def model_identity(*, voice: bool = False) -> tuple[str, str]:

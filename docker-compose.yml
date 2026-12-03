@@ -103,6 +103,27 @@ services:
       # Override CORE_HOST_PORT if a local `make dev` core already uses 8090.
       - "${CORE_HOST_PORT:-8090}:8090"
 
+  # Separate low-latency LiveKit worker for WhatsApp Cloud API calls. Start it
+  # with `--profile voice` after configuring LiveKit and Gemini credentials.
+  voice-agent:
+    build: ./core
+    profiles: ["voice"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - ./core/.env
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: aaba10a8b7
+      POSTGRES_DB: hala
+      LLM_CONFIG_FILE: /app/llm_providers.json
+    volumes:
+      - ./core/llm_providers.json:/app/llm_providers.json:ro
+    command: ["python", "-m", "app.services.voice_agent", "start"]
+
   admin:
     build:
       context: ./admin

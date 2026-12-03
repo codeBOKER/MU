@@ -11,18 +11,21 @@
     {
       "name": "gemini-primary",
       "provider": "gemini",
-      "api_key": "REPLACE_WITH_GEMINI_API_KEY",
+      "api_key_env": "GEMINI_API_KEY",
       "models": [
         "gemini-2.5-flash"
       ],
       "voice_models": [
         "gemini-2.5-flash"
+      ],
+      "live_models": [
+        "gemini-4-live"
       ]
     },
     {
       "name": "groq-primary",
       "provider": "groq",
-      "api_key": "REPLACE_WITH_GROQ_API_KEY",
+      "api_key_env": "GROQ_API_KEY",
       "models": [
         "llama-3.3-70b-versatile"
       ],
@@ -31,7 +34,7 @@
     {
       "name": "openrouter-primary",
       "provider": "openrouter",
-      "api_key": "REPLACE_WITH_OPENROUTER_API_KEY",
+      "api_key_env": "OPENROUTER_API_KEY",
       "models": [
         "vendor/model"
       ],
@@ -46,6 +49,9 @@
       ],
       "voice_models": [
         "gemini-2.5-flash"
+      ],
+      "live_models": [
+        "gemini-4-live"
       ]
     }
   ]

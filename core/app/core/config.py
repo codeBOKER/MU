@@ -35,6 +35,9 @@ class Settings(BaseSettings):
     # using the legacy single-provider configuration.
     llm_router_retries: int = 0
 
+    # LiveKit Cloud agent worker for WhatsApp Cloud API calls.
+    livekit_agent_name: str = "hala-whatsapp-voice"
+
     # Backward-compatible single-model configuration used when the JSON file
     # is missing.
     llm_provider: str = "google"  # "google" | "anthropic" | "openai" | "openrouter" | "ollama"

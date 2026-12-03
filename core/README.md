@@ -85,21 +85,23 @@ entry. Multiple profiles may use the same provider with different API keys:
     {
       "name": "gemini-primary",
       "provider": "gemini",
-      "api_key": "...",
+      "api_key_env": "GEMINI_API_KEY",
       "models": ["gemini-2.5-flash"],
-      "voice_models": ["gemini-2.5-flash"]
+      "voice_models": ["gemini-2.5-flash"],
+      "live_models": ["gemini-4-live"]
     },
     {
       "name": "gemini-backup-account",
       "provider": "gemini",
-      "api_key": "...different key...",
+      "api_key_env": "GEMINI_BACKUP_API_KEY",
       "models": ["gemini-2.5-flash"],
-      "voice_models": ["gemini-2.5-flash"]
+      "voice_models": ["gemini-2.5-flash"],
+      "live_models": ["gemini-4-live"]
     },
     {
       "name": "groq-primary",
       "provider": "groq",
-      "api_key": "...",
+      "api_key_env": "GROQ_API_KEY",
       "models": ["llama-3.3-70b-versatile"],
       "voice_models": []
     }
@@ -112,9 +114,10 @@ gitignored because it may contain credentials. `LLM_CONFIG_FILE` in `.env`
 selects another path. Docker Compose mounts this file read-only into Core;
 production deployments should mount it at the configured container path too.
 Put LiteLLM's provider prefix in `provider`, then list
-the provider's model IDs without repeating that prefix. `api_key` can contain
-the key directly, or use `api_key_env` / `${ENV_VAR}` to read it from the
-process environment. Optional per-profile `api_base` and `litellm_params` let
+the provider's model IDs without repeating that prefix. Use `api_key_env` (or
+`${ENV_VAR}` in `api_key`) to read each secret from the process environment or
+`.env`; avoid putting live keys in JSON. Optional per-profile `api_base` and
+`litellm_params` let
 you configure custom endpoints and provider-specific request settings.
 Same-model retries, cooldown time, allowed failures, and temperature are
 configurable under the JSON `defaults` object. The legacy `LLM_PROVIDER` and
@@ -130,6 +133,45 @@ it. Per-model vision support is resolved in
 (override with `LLM_SUPPORTS_VISION`). Legacy single-model settings still use
 the existing audio capability detection. Set `STT_PROVIDER` (for example
 `groq`) and the separate `STT_API_KEY` to enable transcription.
+
+`live_models` is a separate Gemini Live API pool for realtime calls. It uses
+the raw model ID (for example `gemini-4-live`) and each profile's
+`api_key_env`. The LiveKit realtime fallback adapter tries accounts in file
+order and moves to another account when the active Live API session fails;
+failed accounts cool down for 60 seconds. Keep this separate from
+`voice_models`, which is used for inbound voice notes through the regular chat
+router. The call worker uses the conversation's selected agent, persona,
+history, and enabled function tools, and stores call transcripts in the normal
+conversation timeline.
+
+### WhatsApp Cloud API live calls
+
+The Cloud API gateway bridges incoming calls through LiveKit Cloud, while the
+separate Core voice worker runs Gemini Live. Configure the Meta Business app to
+subscribe to its WhatsApp account and the `calls` webhook field, grant the
+`whatsapp_business_messaging` permission, and enable Calling for a number in
+use with Cloud API. Meta currently lists a daily messaging limit of at least
+2,000 unique recipients as a Calling API prerequisite. This feature handles
+user-initiated calls; WAHA call events keep their existing reject/event
+behavior and do not carry live audio.
+
+Set `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET` in both
+`core/.env` and `whatsapp/.env`. Add `GEMINI_API_KEY` and one or more Gemini
+account keys in `core/.env`, then add a `live_models` entry for each key in
+`core/llm_providers.json`. Every enabled profile must have its referenced key
+set; remove any unused sample profile. In the Cloud gateway, set
+`WA_PHONE_ID`, `WA_TOKEN`, and (if needed) `WA_CALLING_API_VERSION`. Start the
+regular stack and the voice worker with:
+
+```bash
+docker compose --profile whatsapp --profile voice up --build -d
+```
+
+The worker is a separate service so realtime calls do not contend with the
+Core HTTP worker pool. Use the same `LIVEKIT_AGENT_NAME` in Core and the Cloud
+gateway if you change its default. Production deployments need a continuously
+running LiveKit Agents worker, plus the Cloud API `calls` webhook subscription
+and LiveKit Cloud connector configured for the WhatsApp number.
 
 **Embeddings are swappable too** (`app/core/embeddings.py`, via
 `init_embeddings()`): `EMBEDDING_PROVIDER` google/openai/ollama. The vector
