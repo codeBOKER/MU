@@ -33,6 +33,7 @@ import {
 import { SUPPORTED_LOCALES } from "@/i18n"
 import i18n from "@/i18n"
 import { cn } from "@/lib/utils"
+import { LogoLoader } from "@/components/shared/LogoLoader"
 
 function AppearanceSettings() {
   const { t } = useTranslation()
@@ -282,7 +283,7 @@ function AccountSettings() {
       <CardContent>
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           {isLoading ? (
-            <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
+            <LogoLoader label={t("common.loading")} />
           ) : isError || !admin ? (
             <p className="text-sm text-muted-foreground">
               {t("settings.accountUnavailable")}

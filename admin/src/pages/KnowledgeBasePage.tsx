@@ -19,6 +19,7 @@ import {
   rejectionFromStatus,
 } from "@/lib/knowledge"
 import { cn } from "@/lib/utils"
+import { LogoLoader } from "@/components/shared/LogoLoader"
 import type { KnowledgeDocument, KnowledgeDocumentStatus } from "@/types/api"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -310,7 +311,7 @@ export function KnowledgeBasePage() {
       <Card>
         <CardContent className="pt-6">
           {isLoading ? (
-            <p className="text-muted-foreground">{t("common.loading")}</p>
+            <LogoLoader label={t("common.loading")} />
           ) : isEmpty ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
               {t("knowledge.empty")}

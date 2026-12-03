@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { LogoLoader } from "@/components/shared/LogoLoader"
 import {
   Table,
   TableBody,
@@ -364,7 +365,7 @@ export function FaqPage() {
       <Card>
         <CardContent className="pt-6">
           {isLoading ? (
-            <p className="text-muted-foreground">{t("common.loading")}</p>
+            <LogoLoader label={t("common.loading")} />
           ) : !entries?.length ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
               {t("faq.empty")}

@@ -6,6 +6,7 @@ import { ConversationListPanel } from "@/components/conversations/ConversationLi
 import { ConversationThread } from "@/components/conversations/ConversationThread"
 import { ContactDetailsSidebar } from "@/components/conversations/ContactDetailsSidebar"
 import { ConversationTip } from "@/components/conversations/ConversationTip"
+import { LogoLoader } from "@/components/shared/LogoLoader"
 import { cn } from "@/lib/utils"
 
 export function ConversationsPage() {
@@ -34,9 +35,11 @@ export function ConversationsPage() {
       {hasSelection ? (
         <div className="flex h-full min-h-0 min-w-0 flex-1 overflow-hidden">
           {isLoading ? (
-            <div className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">
-              {t("common.loading")}
-            </div>
+            <LogoLoader
+              label={t("common.loading")}
+              size="large"
+              className="h-full w-full justify-center"
+            />
           ) : contact ? (
             <div className="flex h-full min-h-0 w-full min-w-0 overflow-hidden">
               <div className="flex h-full min-h-0 min-w-0 flex-1 overflow-hidden">

@@ -13,6 +13,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Pagination } from "@/components/shared/Pagination"
+import { LogoLoader } from "@/components/shared/LogoLoader"
 
 const PAGE_SIZE = 25
 
@@ -37,7 +38,7 @@ export function LeadsPage() {
       <Card>
         <CardContent className="pt-6">
           {isLoading ? (
-            <p className="text-muted-foreground">{t("common.loading")}</p>
+            <LogoLoader label={t("common.loading")} />
           ) : !data?.items.length ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
               {t("leads.empty")}

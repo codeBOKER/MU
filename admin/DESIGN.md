@@ -73,7 +73,7 @@ Scale: Tailwind defaults; headings `font-semibold`, body `text-sm`/`text-base`.
 
 | File | Use |
 |---|---|
-| `public/hala-logo.svg` | Sidebar lockup (36px tall, blends with the sidebar) |
+| `public/hala-logo.svg` | Geometric burst mark used as the browser icon; in-app marks use the theme primary color |
 
 ## Don't
 

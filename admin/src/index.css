@@ -1,6 +1,33 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+@keyframes hala-logo-pulse {
+  0%,
+  100% {
+    opacity: 0.38;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+.hala-logo-burst .burst-el {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: hala-logo-pulse 1.2s ease-in-out infinite;
+  animation-delay: var(--delay);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hala-logo-burst .burst-el {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {

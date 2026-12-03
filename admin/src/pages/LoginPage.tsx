@@ -14,6 +14,7 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Eye, EyeOff } from "lucide-react"
+import { HalaMark } from "@/components/brand/HalaMark"
 
 export function LoginPage() {
   const { t } = useTranslation()
@@ -46,11 +47,7 @@ export function LoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-background p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <img
-            src="/hala-icon.svg"
-            alt="HALA"
-            className="mx-auto mb-4 h-16 w-16 rounded-2xl"
-          />
+          <HalaMark label="HALA" className="mx-auto mb-4 size-20" />
           <CardTitle className="text-2xl">{t("login.title")}</CardTitle>
           <CardDescription>{t("login.subtitle")}</CardDescription>
         </CardHeader>
@@ -107,7 +104,18 @@ export function LoginPage() {
               className="w-full"
               disabled={loginMutation.isPending}
             >
-              {loginMutation.isPending ? t("login.submitting") : t("login.submit")}
+              {loginMutation.isPending ? (
+                <>
+                  <HalaMark
+                    animated
+                    variant="loading"
+                    className="size-4 text-primary-foreground"
+                  />
+                  {t("login.submitting")}
+                </>
+              ) : (
+                t("login.submit")
+              )}
             </Button>
           </form>
         </CardContent>

@@ -128,6 +128,26 @@ export function applyAppearance(
       root.style.setProperty(key, value)
     }
   }
+
+  const favicon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
+  if (favicon) {
+    const primary = getComputedStyle(root).getPropertyValue("--primary").trim()
+    const svg = `
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+        <g fill="none" stroke="${primary}" stroke-width="30" stroke-linecap="round" stroke-linejoin="round">
+          <line transform="translate(0 -12)" x1="200" y1="70" x2="200" y2="142" />
+          <g transform="translate(8.5 -8.5) translate(200 200) rotate(45)"><path d="M -22 -136 L -22 -72 A 22 22 0 0 0 22 -72 L 22 -136" /></g>
+          <line transform="translate(12 0)" x1="258" y1="200" x2="330" y2="200" />
+          <g transform="translate(8.5 8.5) translate(200 200) rotate(135)"><path d="M -22 -136 L -22 -72 A 22 22 0 0 0 22 -72 L 22 -136" /></g>
+          <line transform="translate(0 12)" x1="200" y1="258" x2="200" y2="330" />
+          <g transform="translate(-8.5 8.5) translate(200 200) rotate(225)"><path d="M -22 -136 L -22 -72 A 22 22 0 0 0 22 -72 L 22 -136" /></g>
+          <line transform="translate(-12 0)" x1="70" y1="200" x2="142" y2="200" />
+          <g transform="translate(-8.5 -8.5) translate(200 200) rotate(315)"><path d="M -22 -136 L -22 -72 A 22 22 0 0 0 22 -72 L 22 -136" /></g>
+        </g>
+      </svg>
+    `
+    favicon.href = `data:image/svg+xml,${encodeURIComponent(svg)}`
+  }
 }
 
 export function useTheme() {

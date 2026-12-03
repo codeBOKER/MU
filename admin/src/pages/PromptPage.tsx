@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Switch } from "@/components/ui/switch"
 import { SchemaForm, type ConfigValues } from "@/components/tools/SchemaForm"
 import { AgentKnowledgeGroupsCard } from "@/components/knowledge/AgentKnowledgeGroupsCard"
+import { LogoLoader } from "@/components/shared/LogoLoader"
 
 function AgentToolsCard({ agent, module }: { agent: Agent; module: ModuleInfo }) {
   const { t } = useTranslation()
@@ -182,7 +183,7 @@ export function AgentPage() {
       </div>
 
       {isLoading && !agents ? (
-        <p className="text-muted-foreground">{t("common.loading")}</p>
+        <LogoLoader label={t("common.loading")} />
       ) : isError && !agents ? (
         <Card>
           <CardContent className="flex flex-wrap items-center justify-between gap-4 pt-6">

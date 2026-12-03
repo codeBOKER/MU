@@ -11,6 +11,7 @@ import {
   UserPlus,
 } from "lucide-react"
 import { useContacts } from "@/hooks/useContacts"
+import { HalaMark } from "@/components/brand/HalaMark"
 import { cn } from "@/lib/utils"
 
 const navigation = [
@@ -85,44 +86,48 @@ export function Sidebar({
           }
         }}
         className={cn(
-          "z-50 flex h-dvh shrink-0 flex-col overflow-hidden border-e border-sidebar-border bg-sidebar transition-[width,transform] duration-200 ease-out motion-reduce:transition-none",
+          "z-50 flex h-dvh shrink-0 flex-col overflow-hidden border-e border-sidebar-border bg-sidebar transition-[width,transform] duration-180 ease-out motion-reduce:transition-none",
           mobile
             ? cn(
-                "fixed inset-y-0 start-0 w-64 md:hidden",
+                "fixed inset-y-0 start-0 w-50 md:hidden",
                 open
                   ? "translate-x-0"
                   : isRtl
                     ? "translate-x-full"
                     : "-translate-x-full"
               )
-            : cn("relative hidden md:flex", expanded ? "w-64" : "w-16")
+            : cn("relative hidden md:flex", expanded ? "w-50" : "w-16")
         )}
       >
         <div
           className={cn(
-            "relative flex h-14 shrink-0 items-center border-b border-sidebar-border transition-[padding] duration-200",
+            "relative flex h-14 w-full shrink-0 items-center border-b border-sidebar-border transition-[padding] duration-200",
             isExpanded ? "px-3" : "justify-center px-2"
           )}
         >
-          <div className="relative h-10 w-full min-w-0">
-            <img
-              src="/hala-logo.svg"
-              alt={isExpanded ? "HALA" : ""}
+          <div
+            className={cn(
+              "flex h-full w-full min-w-0 items-center",
+              isExpanded ? "justify-start" : "justify-center"
+            )}
+          >
+            <HalaMark
+              variant={isExpanded ? "maximized" : "regular"}
+              className={cn(
+                "transition-[width,height,opacity,transform] duration-200 ease-out motion-reduce:transition-none",
+                isExpanded ? "size-11" : "size-10"
+              )}
+              label={isExpanded ? undefined : "hala"}
+            />
+            <span
               aria-hidden={!isExpanded}
               className={cn(
-                "absolute left-1/2 top-1/2 h-9 max-w-full -translate-x-1/2 -translate-y-1/2 object-contain transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none",
-                isExpanded ? "scale-100 opacity-100" : "scale-95 opacity-0"
+                "overflow-hidden whitespace-nowrap text-2xl font-semibold tracking-wide text-primary transition-[max-width,opacity,transform] duration-200 ease-out motion-reduce:transition-none",
+                isExpanded ? "max-w-24 translate-x-0 opacity-100" : "max-w-0 -translate-x-1 opacity-0"
               )}
-            />
-            <img
-              src="/favicon.svg"
-              alt=""
-              aria-hidden="true"
-              className={cn(
-                "absolute left-1/2 top-1/2 size-8 -translate-x-1/2 -translate-y-1/2 object-contain transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none",
-                isExpanded ? "scale-95 opacity-0" : "scale-100 opacity-100"
-              )}
-            />
+            >
+              hala
+            </span>
           </div>
         </div>
 
@@ -153,7 +158,7 @@ export function Sidebar({
                   <span
                     aria-hidden={!isExpanded}
                     className={cn(
-                      "min-w-0 overflow-hidden whitespace-nowrap transition-[max-width,opacity,transform] duration-150 ease-out motion-reduce:transition-none",
+                      "min-w-0 overflow-hidden whitespace-nowrap transition-[max-width,opacity,transform] duration-200 ease-out motion-reduce:transition-none",
                       isExpanded
                         ? "max-w-[11rem] translate-x-0 opacity-100"
                         : "max-w-0 -translate-x-1 opacity-0"
@@ -194,7 +199,7 @@ export function Sidebar({
                   <span
                     aria-hidden={!isExpanded}
                     className={cn(
-                      "min-w-0 overflow-hidden whitespace-nowrap transition-[max-width,opacity,transform] duration-150 ease-out motion-reduce:transition-none",
+                      "min-w-0 overflow-hidden whitespace-nowrap transition-[max-width,opacity,transform] duration-200 ease-out motion-reduce:transition-none",
                       isExpanded
                         ? "max-w-[11rem] translate-x-0 opacity-100"
                         : "max-w-0 -translate-x-1 opacity-0"

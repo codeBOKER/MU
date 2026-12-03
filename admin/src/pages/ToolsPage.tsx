@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
+import { LogoLoader } from "@/components/shared/LogoLoader"
 
 export function PersonaPage() {
   const { t } = useTranslation()
@@ -86,7 +87,7 @@ export function PersonaPage() {
       </div>
 
       {personasLoading ? (
-        <p className="text-muted-foreground">{t("common.loading")}</p>
+        <LogoLoader label={t("common.loading")} />
       ) : !selected || !values ? (
         <p className="text-muted-foreground">{t("personas.empty")}</p>
       ) : (
