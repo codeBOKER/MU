@@ -75,7 +75,7 @@ def _read_provider_config(path: str) -> dict[str, Any] | None:
     for index, profile in enumerate(config["providers"]):
         if not isinstance(profile, dict) or not isinstance(profile.get("provider"), str):
             raise ValueError(f"LLM provider entry {index} must include a provider string")
-        for key in ("models", "voice_models", "live_models"):
+        for key in ("models", "vision_models", "voice_models", "live_models"):
             models = profile.get(key, [])
             if not isinstance(models, list) or any(not isinstance(m, str) for m in models):
                 raise ValueError(
@@ -271,6 +271,44 @@ def model_identity(*, voice: bool = False) -> tuple[str, str]:
     return _CAPABILITY_PROVIDER.get(provider, provider), name
 
 
+def vision_models() -> list[str]:
+    """Models that can accept images, kept separate from text-only fallbacks.
+
+    Provider profiles may declare ``vision_models`` explicitly. Existing
+    profiles without that field are filtered by the capability registry; an
+    explicit ``LLM_SUPPORTS_VISION=true`` opts the whole general pool in for
+    custom OpenAI-compatible or locally hosted vision models.
+    """
+    config = provider_config()
+    if config is not None and any(
+        "vision_models" in profile for profile in config["providers"]
+    ):
+        return [entry["model"] for entry in _pool_entries("vision_models")]
+
+    from app.core.llm_capabilities import resolve_capabilities
+
+    entries = _pool_entries("models")
+    if settings.llm_supports_vision is True:
+        return [entry["model"] for entry in entries]
+    return [
+        entry["model"]
+        for entry in entries
+        if resolve_capabilities(
+            _CAPABILITY_PROVIDER.get(entry["provider"], entry["provider"]),
+            entry["model"].partition("/")[2],
+        ).vision
+    ]
+
+
+def vision_model_identity() -> tuple[str, str]:
+    """Return the first vision model as (capability-provider, model-name)."""
+    models = vision_models()
+    if not models:
+        raise ValueError("LLM provider config has no vision-capable models")
+    provider, _, name = models[0].partition("/")
+    return _CAPABILITY_PROVIDER.get(provider, provider), name
+
+
 def _config_defaults() -> dict[str, Any]:
     config = provider_config()
     return config.get("defaults", {}) if config else {}
@@ -303,6 +341,19 @@ def get_router() -> Router:
     model_list: list[dict[str, Any]] = []
     fallbacks: list[dict[str, list[str]]] = []
     _add_pool(model_list, fallbacks, "general", _pool_entries("models"))
+    image_entries = vision_models()
+    if image_entries:
+        vision_pool = _pool_entries("vision_models")
+        if not vision_pool:
+            # Legacy profiles and provider configs without an explicit vision
+            # list derive the pool from the already capability-filtered names.
+            allowed = set(image_entries)
+            vision_pool = [
+                entry
+                for entry in _pool_entries("models")
+                if entry["model"] in allowed
+            ]
+        _add_pool(model_list, fallbacks, "vision", vision_pool)
     voice_entries = _pool_entries("voice_models")
     if voice_entries:
         _add_pool(model_list, fallbacks, "voice", voice_entries)
@@ -381,3 +432,23 @@ def get_media_chat_model(**kwargs) -> BaseChatModel:
     if not has_provider_config() and settings.llm_provider == "google":
         kwargs.setdefault("thinking_budget", 0)
     return get_chat_model(**kwargs)
+
+
+def get_vision_chat_model(**kwargs) -> BaseChatModel:
+    """Build the image-only routed pool, excluding text-only fallbacks."""
+    if not vision_models():
+        raise RuntimeError("No vision-capable models are configured")
+    kwargs.setdefault("max_retries", 0)
+    if "thinking_budget" in kwargs:
+        model_kwargs = dict(kwargs.get("model_kwargs", {}))
+        model_kwargs["thinking_budget"] = kwargs.pop("thinking_budget")
+        kwargs["model_kwargs"] = model_kwargs
+    elif not has_provider_config() and settings.llm_provider == "google":
+        kwargs["thinking_budget"] = 0
+    defaults = _config_defaults()
+    return ChatLiteLLMRouter(
+        router=get_router(),
+        model_name="vision-0",
+        temperature=float(defaults.get("temperature", settings.llm_temperature)),
+        **kwargs,
+    )

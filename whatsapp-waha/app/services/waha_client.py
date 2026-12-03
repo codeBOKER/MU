@@ -142,6 +142,20 @@ class WahaClient:
             return data[0]
         return None
 
+    async def get_contact_profile_picture(self, contact_id: str) -> dict | None:
+        """Fetch WAHA's cached profile-picture URL for a contact.
+
+        WAHA caches this lookup for 24 hours. Avoid forcing a refresh because
+        WhatsApp can rate-limit frequent profile-picture requests.
+        """
+        if not contact_id:
+            return None
+        data = await self._get(
+            "/api/contacts/profile-picture",
+            params={"contactId": contact_id, "session": self.session},
+        )
+        return data if isinstance(data, dict) else None
+
     async def ensure_session(self, webhook_url: str, hmac_key: str) -> None:
         """Create + start the configured session if it does not exist yet.
 
@@ -366,6 +380,16 @@ class WahaClient:
             params={"limit": limit, "downloadMedia": "false"},
         )
         return data if isinstance(data, list) else []
+
+    async def get_chat_picture(self, chat_id: str) -> dict | None:
+        """Fetch the chat's cached profile-picture URL."""
+        if not chat_id:
+            return None
+        encoded_chat = quote(chat_id, safe="")
+        data = await self._get(
+            f"/api/{self.session}/chats/{encoded_chat}/picture"
+        )
+        return data if isinstance(data, dict) else None
 
     async def send_text(self, chat_id: str, text: str) -> dict:
         return await self._post(

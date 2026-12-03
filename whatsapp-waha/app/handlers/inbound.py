@@ -211,7 +211,8 @@ async def _enrich_contact(payload: dict, event: dict, waha: WahaClient) -> None:
     """Enrich contact with phone number (wa_id) and display_name if missing.
 
     When WhatsApp identifies a chat via @lid, query WAHA's LID mapping and/or
-    contacts API to resolve the underlying phone number and profile name.
+    contacts API to resolve the underlying phone number and profile name. Also
+    keep WAHA's cached profile-picture URL in contact metadata for the inbox.
     """
     contact = payload.get("contact")
     if not isinstance(contact, dict):
@@ -275,6 +276,28 @@ async def _enrich_contact(payload: dict, event: dict, waha: WahaClient) -> None:
                 logger.warning(
                     "Failed to fetch contact details for %s: %s", chat_id, exc
                 )
+
+    picture_url = None
+    if hasattr(waha, "get_chat_picture"):
+        try:
+            picture = await waha.get_chat_picture(chat_id)
+            picture_url = picture.get("url") if isinstance(picture, dict) else None
+        except Exception as exc:
+            logger.warning("Failed to fetch chat picture for %s: %s", chat_id, exc)
+    has_picture_url = (
+        isinstance(picture_url, str) and picture_url.startswith("https://")
+    )
+    if not has_picture_url and hasattr(waha, "get_contact_profile_picture"):
+        try:
+            picture = await waha.get_contact_profile_picture(chat_id)
+            picture_url = (
+                picture.get("profilePictureURL") if isinstance(picture, dict) else None
+            )
+        except Exception as exc:
+            logger.warning("Failed to fetch profile picture for %s: %s", chat_id, exc)
+    if isinstance(picture_url, str) and picture_url.startswith("https://"):
+        metadata = contact.setdefault("metadata", {})
+        metadata["profile_picture_url"] = picture_url
 
 
 def _log_session_status(event: dict) -> None:

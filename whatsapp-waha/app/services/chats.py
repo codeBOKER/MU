@@ -140,9 +140,55 @@ async def _hydrate_chat(
     wa_id = _wa_id(chat_id) or (_pn_from_payload(last_msg) if last_msg else None)
     display_name = _extract_chat_display_name(chat, last_msg)
     metadata: dict = {"waha_chat_id": chat_id, "waha_session": waha.session}
+    picture = chat.get("picture")
+    picture_url = picture.get("url") if isinstance(picture, dict) else picture
+    if isinstance(picture_url, str) and picture_url.startswith("https://"):
+        metadata["profile_picture_url"] = picture_url
 
     async with semaphore:
         raw_messages = await waha.get_chat_messages(chat_id, limit=messages_limit)
+        if not metadata.get("profile_picture_url") and hasattr(
+            waha, "get_chat_picture"
+        ):
+            try:
+                picture_info = await waha.get_chat_picture(chat_id)
+                picture_url = (
+                    picture_info.get("url")
+                    if isinstance(picture_info, dict)
+                    else None
+                )
+                if (
+                    isinstance(picture_url, str)
+                    and picture_url.startswith("https://")
+                ):
+                    metadata["profile_picture_url"] = picture_url
+            except Exception as exc:
+                logger.warning(
+                    "Failed to fetch chat picture for %s during chat sync: %s",
+                    chat_id,
+                    exc,
+                )
+        if not metadata.get("profile_picture_url") and hasattr(
+            waha, "get_contact_profile_picture"
+        ):
+            try:
+                picture_info = await waha.get_contact_profile_picture(chat_id)
+                picture_url = (
+                    picture_info.get("profilePictureURL")
+                    if isinstance(picture_info, dict)
+                    else None
+                )
+                if (
+                    isinstance(picture_url, str)
+                    and picture_url.startswith("https://")
+                ):
+                    metadata["profile_picture_url"] = picture_url
+            except Exception as exc:
+                logger.warning(
+                    "Failed to fetch profile picture for %s during chat sync: %s",
+                    chat_id,
+                    exc,
+                )
         if not wa_id and chat_id.lower().endswith("@lid") and hasattr(waha, "get_lid_pn"):
             try:
                 pn = await waha.get_lid_pn(chat_id)

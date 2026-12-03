@@ -6,8 +6,8 @@ import type { MessageItem } from "@/types/api"
 /**
  * Renders a message's stored media (ADR-003): inline <img> for images,
  * <audio controls> for audio, an "open file" link for anything else.
- * Fetches the short-lived presigned URL via the JWT'd media endpoint —
- * <img src> can't send Authorization headers, so the hook does.
+ * Fetches a local data URI or short-lived S3 URL via the JWT'd media endpoint
+ * — <img src> can't send Authorization headers, so the hook does.
  * When media wasn't persisted or fails to load, renders a compact
  * placeholder badge so media-only bubbles never appear empty.
  */

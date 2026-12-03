@@ -16,7 +16,7 @@ import {
 } from "lucide-react"
 import type { ContactListItem } from "@/types/api"
 import { useContacts } from "@/hooks/useContacts"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -318,6 +318,12 @@ export function ConversationListPanel({
               >
                 {/* Avatar */}
                 <Avatar className="h-10 w-10 shrink-0 ring-1 ring-border/40">
+                  {contact.profile_picture_url && (
+                    <AvatarImage
+                      src={contact.profile_picture_url}
+                      alt={contact.display_name ?? contact.external_id}
+                    />
+                  )}
                   <AvatarFallback className="bg-primary/10 text-primary font-semibold text-xs">
                     {initials}
                   </AvatarFallback>

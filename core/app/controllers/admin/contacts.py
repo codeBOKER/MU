@@ -10,6 +10,7 @@ mode and sending an operator message through the channel's `/send`.
 import logging
 import uuid
 from datetime import datetime, timezone
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import case, func
@@ -65,6 +66,20 @@ def _handoff_fields(conversation: Conversation | None) -> tuple[str | None, str 
         return None, None
     handoff = conversation.conversation_state.get("handoff") or {}
     return handoff.get("reason"), handoff.get("at")
+
+
+def _profile_picture_url(contact: Contact) -> str | None:
+    """Return only a browser-safe HTTPS profile image URL from channel metadata."""
+    value = contact.meta.get("profile_picture_url")
+    if not isinstance(value, str):
+        return None
+    try:
+        parsed = urlsplit(value)
+    except ValueError:
+        return None
+    if parsed.scheme != "https" or not parsed.netloc:
+        return None
+    return value
 
 
 # Meta's media size limits (decoded bytes) — validated before bothering the
@@ -220,6 +235,7 @@ async def list_contacts(
                 external_id=contact.external_id,
                 wa_id=contact.wa_id,
                 display_name=contact.display_name,
+                profile_picture_url=_profile_picture_url(contact),
                 created_at=contact.created_at,
                 updated_at=contact.updated_at,
                 message_count=counts.get(conv_id, 0) if conv_id else 0,
@@ -273,6 +289,7 @@ async def get_contact(
         external_id=contact.external_id,
         wa_id=contact.wa_id,
         display_name=contact.display_name,
+        profile_picture_url=_profile_picture_url(contact),
         meta=contact.meta,
         created_at=contact.created_at,
         updated_at=contact.updated_at,

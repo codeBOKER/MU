@@ -1,9 +1,8 @@
 """Serve stored media to the admin panel (Sprint 6, ADR-003).
 
-Returns a short-lived presigned URL as JSON — never a redirect: `<img src>`
-cannot send the JWT header, so the SPA fetches `{url}` with axios and feeds
-the presigned URL (straight to the bucket) to `<img>`/`<audio>`. The bucket
-stays private and the panel never holds storage credentials.
+Returns a URL as JSON — never a redirect: `<img src>` cannot send the JWT
+header, so the SPA fetches `{url}` with axios and feeds it to `<img>`/`<audio>`.
+S3 returns a short-lived presigned URL; local storage returns a data URI.
 """
 
 import uuid
@@ -34,5 +33,14 @@ async def get_media_url(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Storage not configured",
         )
+    if storage.uses_local_backend():
+        try:
+            url = await storage.get_media_data_uri(message.media_url)
+        except FileNotFoundError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail="Stored media not found"
+            ) from exc
+        return MediaUrlResponse(url=url, expires_in=0)
+
     url = storage.presigned_get(message.media_url)
     return MediaUrlResponse(url=url, expires_in=storage.PRESIGN_EXPIRES_SECONDS)

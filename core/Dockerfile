@@ -45,6 +45,10 @@ COPY --from=builder --chown=app:app /app/alembic.ini ./alembic.ini
 COPY --from=builder --chown=app:app /app/alembic ./alembic
 COPY --from=builder --chown=app:app /app/scripts ./scripts
 
+# Compose mounts persistent local media here; keep the mount point writable by
+# the non-root application user when Docker initializes a fresh named volume.
+RUN mkdir -p /app/data/media && chown -R app:app /app/data
+
 # Ensure the virtual environment is in the PATH
 ENV PATH="/app/.venv/bin:$PATH"
 

@@ -14,7 +14,7 @@ import {
 import type { ContactDetail, MessageItem } from "@/types/api"
 import { useAdminAuth } from "@/hooks/useAdminAuth"
 import { useContactMessages, useSetMode } from "@/hooks/useContacts"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import { MessageMedia } from "@/components/shared/MessageMedia"
@@ -39,9 +39,11 @@ interface ConversationThreadProps {
 function MessageBubbleItem({
   message,
   operatorName,
+  contact,
 }: {
   message: MessageItem
   operatorName: string
+  contact: ContactDetail
 }) {
   const { t, i18n } = useTranslation()
   const isInbound = message.direction === "in"
@@ -83,6 +85,19 @@ function MessageBubbleItem({
         isInbound ? "justify-start" : "justify-end"
       )}
     >
+      {isInbound && (
+        <Avatar className="mb-5 h-6 w-6 shrink-0 ring-1 ring-border">
+          {contact.profile_picture_url && (
+            <AvatarImage
+              src={contact.profile_picture_url}
+              alt={contact.display_name ?? contact.external_id}
+            />
+          )}
+          <AvatarFallback className="bg-primary/10 text-primary text-[10px] font-bold">
+            {getInitials(contact.display_name ?? contact.external_id)}
+          </AvatarFallback>
+        </Avatar>
+      )}
       <div
         className={cn(
           "group relative flex flex-col max-w-[78%] sm:max-w-[70%]",
@@ -234,6 +249,12 @@ export function ConversationThread({
           </Button>
 
           <Avatar className="h-9 w-9 shrink-0 ring-1 ring-border/50">
+            {contact.profile_picture_url && (
+              <AvatarImage
+                src={contact.profile_picture_url}
+                alt={contact.display_name ?? contact.external_id}
+              />
+            )}
             <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
               {initials}
             </AvatarFallback>
@@ -379,6 +400,7 @@ export function ConversationThread({
                       key={msg.id}
                       message={msg}
                       operatorName={operatorName}
+                      contact={contact}
                     />
                   ))}
                 </>

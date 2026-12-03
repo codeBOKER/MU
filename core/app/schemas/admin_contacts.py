@@ -24,6 +24,7 @@ class ContactListItem(BaseModel):
     external_id: str
     wa_id: str | None
     display_name: str | None
+    profile_picture_url: str | None = None
     created_at: datetime
     updated_at: datetime
     message_count: int
@@ -49,6 +50,7 @@ class ContactDetail(BaseModel):
     external_id: str
     wa_id: str | None
     display_name: str | None
+    profile_picture_url: str | None = None
     meta: dict
     created_at: datetime
     updated_at: datetime

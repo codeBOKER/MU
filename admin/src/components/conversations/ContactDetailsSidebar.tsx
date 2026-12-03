@@ -26,7 +26,7 @@ import { useContactMemories, useSetAgent, useSetPersona } from "@/hooks/useConta
 import { useAgents } from "@/hooks/useAgents"
 import { usePersonas } from "@/hooks/usePersonas"
 import { useLeads } from "@/hooks/useLeads"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -105,6 +105,12 @@ export function ContactDetailsSidebar({
         {/* Contact Profile Section */}
         <div className="flex flex-col items-center text-center">
           <Avatar className="h-18 w-18 ring-2 ring-border shadow-xs mb-3">
+            {contact.profile_picture_url && (
+              <AvatarImage
+                src={contact.profile_picture_url}
+                alt={contact.display_name ?? contact.external_id}
+              />
+            )}
             <AvatarFallback className="bg-primary/10 text-primary text-lg font-bold">
               {initials}
             </AvatarFallback>

@@ -155,13 +155,17 @@ def _parse_data_uri(uri: str | None) -> tuple[str, str] | None:
     return mime, payload
 
 
-def _active_model_label(*, voice: bool = False) -> str:
+def _active_model_label(*, voice: bool = False, vision: bool = False) -> str:
     """Human-readable active model identity for diagnostic logs."""
     from app.core import llm
 
     if llm.has_provider_config():
         try:
-            provider, model = llm.model_identity(voice=voice)
+            provider, model = (
+                llm.vision_model_identity()
+                if vision
+                else llm.model_identity(voice=voice)
+            )
             return f"{provider}:{model}"
         except Exception:
             pass
@@ -198,7 +202,7 @@ def _current_message(
         reason = "lacks vision" if not caps.vision else "has no media data"
         logger.warning(
             "Image received but model '%s' %s — text fallback",
-            _active_model_label(voice=voice_route),
+            _active_model_label(voice=voice_route, vision=True),
             reason,
         )
         return HumanMessage(
@@ -275,7 +279,7 @@ def _extract_text(message) -> str:
 # ---------------------------------------------------------------------------
 
 
-def _capabilities(*, voice: bool = False) -> ModelCapabilities:
+def _capabilities(*, voice: bool = False, vision: bool = False) -> ModelCapabilities:
     if voice:
         from app.core import llm
 
@@ -290,6 +294,28 @@ def _capabilities(*, voice: bool = False) -> ModelCapabilities:
         )
 
     from app.core import llm
+
+    if vision:
+        try:
+            provider, model = llm.vision_model_identity()
+        except ValueError:
+            logger.warning(
+                "Image received but no vision-capable model is configured; "
+                "the agent will use a text fallback"
+            )
+            return ModelCapabilities()
+        return resolve_capabilities(
+            provider,
+            model,
+            # Membership in the vision pool is an explicit declaration for
+            # providers/models the built-in registry does not recognize.
+            vision_override=(
+                settings.llm_supports_vision
+                if settings.llm_supports_vision is not None
+                else True
+            ),
+            audio_override=settings.llm_supports_audio,
+        )
 
     provider, model = llm.model_identity()
     return resolve_capabilities(
@@ -360,7 +386,8 @@ async def run_turn(
     from app.core import llm
 
     voice_route = model is None and inbound.type == "audio" and bool(llm.voice_models())
-    caps = _capabilities(voice=voice_route)
+    vision_route = model is None and inbound.type == "image"
+    caps = _capabilities(voice=voice_route, vision=vision_route)
     if model is None and inbound.type == "audio" and not voice_route and llm.has_provider_config():
         # General pools may mix audio-capable and text-only models. Keep audio
         # out of that route; use STT (or the existing type-it fallback).
@@ -406,7 +433,9 @@ async def run_turn(
             ]
             return await _invoke(context, fallback_messages, llm.get_chat_model())
 
-    if model is None and _has_media_blocks(current):
+    if model is None and inbound.type == "image" and _has_media_blocks(current):
+        model = llm.get_vision_chat_model()
+    elif model is None and _has_media_blocks(current):
         model = llm.get_media_chat_model()
     return await _invoke(context, messages, model)
 
@@ -467,7 +496,8 @@ async def run_coalesced_turn(
     voice_route = (
         model is None and has_audio and not has_image and bool(llm.voice_models())
     )
-    caps = _capabilities(voice=voice_route)
+    vision_route = model is None and has_image
+    caps = _capabilities(voice=voice_route, vision=vision_route)
     if model is None and has_audio and not voice_route and llm.has_provider_config():
         caps = ModelCapabilities(vision=caps.vision, audio=False)
     prepared = [
@@ -519,6 +549,8 @@ async def run_coalesced_turn(
             ]
             return await _invoke(context, fallback_messages, llm.get_chat_model())
 
-    if model is None and any(_has_media_blocks(c) for c in current):
+    if model is None and has_image and any(_has_media_blocks(c) for c in current):
+        model = llm.get_vision_chat_model()
+    elif model is None and any(_has_media_blocks(c) for c in current):
         model = llm.get_media_chat_model()
     return await _invoke(context, messages, model)

@@ -87,6 +87,7 @@ entry. Multiple profiles may use the same provider with different API keys:
       "provider": "gemini",
       "api_key_env": "GEMINI_API_KEY",
       "models": ["gemini-2.5-flash"],
+      "vision_models": ["gemini-2.5-flash"],
       "voice_models": ["gemini-2.5-flash"],
       "live_models": ["gemini-4-live"]
     },
@@ -95,6 +96,7 @@ entry. Multiple profiles may use the same provider with different API keys:
       "provider": "gemini",
       "api_key_env": "GEMINI_BACKUP_API_KEY",
       "models": ["gemini-2.5-flash"],
+      "vision_models": ["gemini-2.5-flash"],
       "voice_models": ["gemini-2.5-flash"],
       "live_models": ["gemini-4-live"]
     },
@@ -133,6 +135,12 @@ it. Per-model vision support is resolved in
 (override with `LLM_SUPPORTS_VISION`). Legacy single-model settings still use
 the existing audio capability detection. Set `STT_PROVIDER` (for example
 `groq`) and the separate `STT_API_KEY` to enable transcription.
+
+Image turns use a separate vision model pool. Provider profiles can declare a
+`vision_models` list; if none declare one, Core filters the general `models`
+pool to models known to accept images. Add custom vision models to
+`vision_models` (or set `LLM_SUPPORTS_VISION=true` for an entirely custom
+pool) so text-only fallbacks are never selected for an image request.
 
 `live_models` is a separate Gemini Live API pool for realtime calls. It uses
 the raw model ID (for example `gemini-4-live`) and each profile's
@@ -319,19 +327,22 @@ Set `INBOUND_DEBOUNCE_SECONDS=0` to keep the **legacy synchronous** reply in the
 `/ingest` response (no worker). A per-identity advisory lock serializes turns in
 both modes.
 
-## Media storage (optional, ADR-003)
+## Media storage (ADR-003)
 
 Inbound images/audio arrive as base64 `data:` URIs (canonical contract). With
-storage configured, the core uploads each one to an **S3-compatible bucket**
-(`boto3`) at persist time — key `media/<contact_id>/<message_id>.<ext>` stored
-in `messages.media_url` — and serves it back to the admin via presigned URLs.
-Four `.env` vars (`STORAGE_ENDPOINT_URL`, `STORAGE_BUCKET`,
-`STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY`) cover AWS S3, Cloudflare R2,
-Spaces, B2 and the local dev bucket (the parent's `docker-compose` ships
-RustFS with the bucket pre-created — dev/test only; production points at a
-managed bucket). Unset = media is processed in-turn but not persisted —
-degraded, not broken; upload failures never break the turn. The LLM context
-stays text-only either way. See `app/core/storage.py` and ADR-003.
+the core stores each one on local disk by default — key
+`media/<contact_id>/<message_id>.<ext>` stored in `messages.media_url` — and
+serves it to the admin as a data URI. Native development uses
+`core/.data/media`; Docker Compose uses the persistent `coremedia` volume. No
+additional storage server is required, and media bytes are not put in
+PostgreSQL. Set `STORAGE_BACKEND=s3` to use AWS S3, Cloudflare R2, Spaces, B2
+or another S3-compatible service with `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY`,
+`STORAGE_SECRET_KEY` and optional `STORAGE_ENDPOINT_URL` / `STORAGE_REGION`.
+The optional local RustFS service is available with Compose's
+`--profile object-storage`. When storage is explicitly disabled, media is still
+processed in-turn but not persisted; upload failures never break the turn.
+Conversation history stays text-only; the current image still reaches a
+configured vision model. See `app/core/storage.py` and ADR-003.
 
 ## Testing
 

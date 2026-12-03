@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -95,10 +97,11 @@ class Settings(BaseSettings):
     # <=2000 HNSW on vector · 2001-4000 HNSW on halfvec · >4000 exact scan.
     embedding_dim: int = 768
 
-    # Media storage (ADR-003) — S3-compatible API via boto3. One client
-    # covers AWS S3, Cloudflare R2, Spaces, B2 and MinIO (docker-compose).
-    # OPTIONAL: leave unset and media is processed in-turn but not persisted
-    # (degraded, not broken). endpoint_url unset = AWS S3 default.
+    # Media storage (ADR-003): local disk for development or S3-compatible
+    # storage for deployments. Auto uses local disk for loopback endpoints,
+    # otherwise selects S3 when credentials are configured.
+    storage_backend: Literal["auto", "local", "s3"] = "auto"
+    media_local_path: str = ".data/media"
     storage_endpoint_url: str | None = None
     storage_bucket: str | None = None
     storage_access_key: str | None = None
@@ -168,6 +171,23 @@ class Settings(BaseSettings):
         return bool(
             self.storage_bucket and self.storage_access_key and self.storage_secret_key
         )
+
+    @property
+    def resolved_storage_backend(self) -> Literal["disabled", "local", "s3"]:
+        if self.storage_backend == "local":
+            return "local"
+        if self.storage_backend == "s3":
+            return "s3" if self.storage_configured else "disabled"
+        if self.storage_endpoint_url:
+            from urllib.parse import urlsplit
+
+            if urlsplit(self.storage_endpoint_url).hostname in {
+                "localhost",
+                "127.0.0.1",
+                "0.0.0.0",
+            }:
+                return "local"
+        return "s3" if self.storage_configured else "disabled"
 
     @property
     def database_url(self) -> str:

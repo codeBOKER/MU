@@ -250,6 +250,7 @@ export interface ContactListItem {
   external_id: string
   wa_id: string | null
   display_name: string | null
+  profile_picture_url: string | null
   created_at: string
   updated_at: string
   message_count: number
@@ -270,6 +271,7 @@ export interface ContactDetail {
   external_id: string
   wa_id: string | null
   display_name: string | null
+  profile_picture_url: string | null
   meta: Record<string, unknown>
   created_at: string
   updated_at: string
@@ -306,7 +308,7 @@ export interface MessageItem {
   text: string | null
   meta: Record<string, unknown>
   created_at: string
-  // true = GET /admin/media/{id} returns a presigned URL (ADR-003)
+  // true = GET /admin/media/{id} returns media as a local data URI or S3 URL (ADR-003)
   has_media: boolean
 }
 

@@ -15,6 +15,9 @@
       "models": [
         "gemini-2.5-flash"
       ],
+      "vision_models": [
+        "gemini-2.5-flash"
+      ],
       "voice_models": [
         "gemini-2.5-flash"
       ],
@@ -45,6 +48,9 @@
       "provider": "gemini",
       "api_key_env": "GEMINI_BACKUP_API_KEY",
       "models": [
+        "gemini-2.5-flash"
+      ],
+      "vision_models": [
         "gemini-2.5-flash"
       ],
       "voice_models": [

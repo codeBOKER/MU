@@ -1,14 +1,12 @@
-"""Media storage — S3-compatible API via boto3 (ADR-003).
+"""Media storage — local disk or S3-compatible API (ADR-003).
 
-One client covers AWS S3, Cloudflare R2, Spaces, B2 and MinIO; configured
-entirely by the STORAGE_* env vars. Storage is OPTIONAL: when unconfigured
-every function degrades gracefully (no-op / None) and the stack behaves
-exactly as before the storage layer existed.
+Local disk is the development default. S3-compatible storage supports AWS S3,
+Cloudflare R2, Spaces, B2 and MinIO. Storage is optional when explicitly
+disabled; callers preserve the existing log-and-continue behavior.
 
-boto3 is sync — uploads go through `asyncio.to_thread` so the event loop
-stays free. `generate_presigned_url` is pure local computation (no network)
-and is called synchronously. The client is a lazy module-level singleton so
-unconfigured deployments and tests never pay the boto3 import/setup cost.
+boto3 and filesystem operations run through `asyncio.to_thread` so the event
+loop stays free. The S3 client is lazy so local and disabled deployments do
+not pay the boto3 setup cost.
 """
 
 import asyncio
@@ -16,6 +14,7 @@ import base64
 import logging
 import mimetypes
 import uuid
+from pathlib import Path, PurePosixPath
 
 from app.core.config import settings
 
@@ -50,7 +49,32 @@ _presign_client = None
 
 
 def is_configured() -> bool:
-    return settings.storage_configured
+    return settings.resolved_storage_backend != "disabled"
+
+
+def uses_local_backend() -> bool:
+    return settings.resolved_storage_backend == "local"
+
+
+def _local_path(key: str) -> Path:
+    """Resolve an object key under the configured media directory safely."""
+    relative = PurePosixPath(key)
+    if (
+        relative.is_absolute()
+        or not relative.parts
+        or relative.parts[0] != MEDIA_KEY_PREFIX.rstrip("/")
+        or any(part in {"", ".", ".."} for part in relative.parts)
+    ):
+        raise ValueError("invalid media key")
+
+    root = Path(settings.media_local_path).expanduser()
+    if not root.is_absolute():
+        root = Path.cwd() / root
+    root = root.resolve()
+    target = root.joinpath(*relative.parts).resolve()
+    if not target.is_relative_to(root):
+        raise ValueError("media key escapes local media directory")
+    return target
 
 
 def _build_client(endpoint_url: str | None):
@@ -132,6 +156,15 @@ async def put_data_uri(
 
 async def put_media(key: str, data: bytes, content_type: str) -> None:
     """Upload one object. Raises on failure — callers decide the fallback."""
+    if uses_local_backend():
+        path = _local_path(key)
+
+        def write_file() -> None:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+
+        await asyncio.to_thread(write_file)
+        return
     client = _get_client()
     await asyncio.to_thread(
         client.put_object,
@@ -149,6 +182,11 @@ async def get_media(key: str) -> tuple[str, bytes]:
     back into a `data:` URI for a deferred turn — the bytes were uploaded at
     ingest and only the object key is on the message row.
     """
+    if uses_local_backend():
+        path = _local_path(key)
+        data = await asyncio.to_thread(path.read_bytes)
+        content_type = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+        return content_type, data
     client = _get_client()
     response = await asyncio.to_thread(
         client.get_object, Bucket=settings.storage_bucket, Key=key

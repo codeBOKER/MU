@@ -27,12 +27,11 @@ services:
       timeout: 5s
       retries: 10
 
-  # Media storage (ADR-003) — local S3-compatible bucket, zero setup.
-  # RustFS (Apache-2.0; MinIO was archived/relicensed in 2026 — see ADR-003).
-  # Console at http://localhost:9001 (hala / hala-secret).
-  # Dev/test only: production points STORAGE_* at a managed bucket (S3/R2/B2).
+  # Optional S3-compatible media storage. The default Core backend is the
+  # persistent coremedia volume; enable this profile only when testing S3.
   storage:
     image: rustfs/rustfs:latest
+    profiles: ["object-storage"]
     environment:
       RUSTFS_ACCESS_KEY: hala
       RUSTFS_SECRET_KEY: hala-secret
@@ -42,10 +41,11 @@ services:
     volumes:
       - storagedata:/data
 
-  # One-shot: creates the media bucket so `up` is all collaborators need
-  # (retries until the storage service accepts connections).
+  # One-shot for the optional local S3 profile: create its bucket after the
+  # storage service accepts connections.
   storage-init:
     image: amazon/aws-cli
+    profiles: ["object-storage"]
     depends_on:
       - storage
     environment:
@@ -63,8 +63,6 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      storage:
-        condition: service_started
     env_file:
       - ./core/.env
     environment:
@@ -74,13 +72,16 @@ services:
       POSTGRES_PASSWORD: aaba10a8b7
       POSTGRES_DB: hala
       CORS_ORIGINS: "http://localhost:3000,http://127.0.0.1:3000"
-      # Media storage (ADR-003): core uploads via the docker network, but
-      # presigned URLs must be browser-reachable → public endpoint override.
-      STORAGE_ENDPOINT_URL: "http://storage:9000"
-      STORAGE_PUBLIC_ENDPOINT_URL: "http://localhost:9000"
-      STORAGE_BUCKET: hala-media
-      STORAGE_ACCESS_KEY: hala
-      STORAGE_SECRET_KEY: hala-secret
+      STORAGE_BACKEND: "${STORAGE_BACKEND:-local}"
+      MEDIA_LOCAL_PATH: "/app/data/media"
+      # Optional S3 settings. To use them, set STORAGE_BACKEND=s3 and start
+      # Compose with --profile object-storage.
+      STORAGE_ENDPOINT_URL: "${STORAGE_ENDPOINT_URL-http://storage:9000}"
+      STORAGE_PUBLIC_ENDPOINT_URL: "${STORAGE_PUBLIC_ENDPOINT_URL-http://localhost:9000}"
+      STORAGE_BUCKET: "${STORAGE_BUCKET:-hala-media}"
+      STORAGE_ACCESS_KEY: "${STORAGE_ACCESS_KEY:-hala}"
+      STORAGE_SECRET_KEY: "${STORAGE_SECRET_KEY:-hala-secret}"
+      STORAGE_REGION: "${STORAGE_REGION:-us-east-1}"
       # Outbound seam (ADR-004): where operator replies go. Only resolvable
       # when the matching gateway profile is up; sends fail with a clear error
       # otherwise.
@@ -97,6 +98,7 @@ services:
       - "${DOCKER_GID:-999}"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
+      - coremedia:/app/data/media
       - ./core/llm_providers.json:/app/llm_providers.json:ro
     command: sh -c "alembic upgrade head && gunicorn app.main:app -w 4 -k uvicorn.workers.UvicornWorker -b 0.0.0.0:8090"
     ports:
@@ -189,5 +191,6 @@ services:
 
 volumes:
   pgdata:
+  coremedia:
   storagedata:
   wahadedup:
